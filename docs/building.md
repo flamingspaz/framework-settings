@@ -123,9 +123,9 @@ Run `just` to list the recipes:
   see [releasing.md](releasing.md).
 
 Build recipes configure first and run recipes build first. The run recipes
-set `FRAMEWORK_KCM_FIXTURE=1`, so no daemon or hardware is needed, and take
-an optional fixture model for `FRAMEWORK_KCM_FIXTURE_MODEL`, for example
-`just run-gui framework-12`.
+set `FRAMEWORK_KCM_FIXTURE=1` (see [Fixture mode](#fixture-mode)), so no
+daemon or hardware is needed, and take an optional fixture model for
+`FRAMEWORK_KCM_FIXTURE_MODEL`, for example `just run-gui framework-12`.
 
 The builds default to `CMAKE_BUILD_TYPE=Debug` and
 `CMAKE_INSTALL_PREFIX=/usr` with `CMAKE_EXPORT_COMPILE_COMMANDS=ON`; set the
@@ -177,6 +177,29 @@ intended for distribution.
   `RelWithDebInfo` are suitable for packaging.
 - The daemon uses `cargo build --release --locked`. After changing Rust
   dependencies, run `cargo update` in `daemon/` to refresh `Cargo.lock`.
+
+## Fixture mode
+
+To preview either UI without Framework hardware or the daemon, launch it with
+fixture mode enabled. Readings are simulated, setting changes stay in memory,
+and scheduling does not create systemd units:
+
+```sh
+FRAMEWORK_KCM_FIXTURE=1 kcmshell6 kcm_framework
+FRAMEWORK_KCM_FIXTURE=1 ./build-qt/bin/framework-settings
+```
+
+The Overview tab lets you choose a hardware profile for testing model-specific
+controls. You can also pick a profile at launch:
+
+```sh
+FRAMEWORK_KCM_FIXTURE=1 FRAMEWORK_KCM_FIXTURE_MODEL=framework-12 kcmshell6 kcm_framework
+FRAMEWORK_KCM_FIXTURE=1 FRAMEWORK_KCM_FIXTURE_MODEL=framework-12-gen2 kcmshell6 kcm_framework
+FRAMEWORK_KCM_FIXTURE=1 FRAMEWORK_KCM_FIXTURE_MODEL=framework-13 kcmshell6 kcm_framework
+FRAMEWORK_KCM_FIXTURE=1 FRAMEWORK_KCM_FIXTURE_MODEL=framework-13-pro kcmshell6 kcm_framework
+```
+
+The same `FRAMEWORK_KCM_FIXTURE_MODEL` values work with the standalone GUI.
 
 ## Debugging the service
 

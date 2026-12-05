@@ -55,7 +55,7 @@ Translation catalogs shared by the standalone GUI and KDE settings module.
 
 %package -n framework-gui
 Summary:        Standalone Qt settings application for Framework laptops
-Requires:       framework-settings-translations = %{evr}
+Recommends:     framework-settings-translations = %{evr}
 Requires:       frameworkd%{?_isa} = %{evr}
 Requires:       hicolor-icon-theme
 Requires:       kf6-kirigami
@@ -68,7 +68,7 @@ require the KCM or Plasma; it uses KDE Frameworks I18n for translations.
 
 %package -n framework-kcm
 Summary:        KDE System Settings module for Framework laptops
-Requires:       framework-settings-translations = %{evr}
+Recommends:     framework-settings-translations = %{evr}
 Requires:       frameworkd%{?_isa} = %{evr}
 Requires:       plasma-systemsettings
 Requires:       kf6-kcmutils

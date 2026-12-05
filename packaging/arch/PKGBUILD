@@ -51,14 +51,16 @@ package_framework-settings() {
 
 package_framework-gui() {
   pkgdesc='Standalone Qt settings application for Framework laptops'
-  depends=('framework-settings-translations' 'frameworkd' 'hicolor-icon-theme' 'ki18n' 'kirigami' 'qt6-base' 'qt6-declarative')
+  depends=('frameworkd' 'hicolor-icon-theme' 'ki18n' 'kirigami' 'qt6-base' 'qt6-declarative')
+  optdepends=('framework-settings-translations: non-English translations')
   DESTDIR="$pkgdir" cmake --install build --component gui
   install -Dm644 "$pkgbase-$pkgver/LICENSE" "$pkgdir/usr/share/licenses/framework-gui/LICENSE"
 }
 
 package_framework-kcm() {
   pkgdesc='KDE System Settings module for Framework laptops'
-  depends=('framework-settings-translations' 'frameworkd' 'hicolor-icon-theme' 'kcmutils' 'kcoreaddons' 'ki18n' 'kirigami' 'qt6-base' 'qt6-declarative')
+  depends=('frameworkd' 'hicolor-icon-theme' 'kcmutils' 'kcoreaddons' 'ki18n' 'kirigami' 'qt6-base' 'qt6-declarative')
+  optdepends=('framework-settings-translations: non-English translations')
   DESTDIR="$pkgdir" cmake --install build --component kcm
   install -Dm644 "$pkgbase-$pkgver/LICENSE" "$pkgdir/usr/share/licenses/framework-kcm/LICENSE"
 }

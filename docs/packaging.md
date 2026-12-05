@@ -3,9 +3,9 @@
 Framework settings is packaged with distro-native tools. Fedora, Arch, and
 Debian produce a `framework-settings` meta-package plus separate `framework-gui`,
 `framework-kcm`, `framework-settings-translations`, and `frameworkd` packages.
-The shared translation package is required by both interfaces; the GUI otherwise
-avoids the KDE desktop dependencies. Both interfaces depend on the service
-package for hardware access.
+Both interfaces include English; the shared translation package is optional
+and adds the other languages. The GUI avoids the KDE desktop dependencies.
+Both interfaces depend on the service package for hardware access.
 
 ## Fedora RPMs
 
@@ -44,10 +44,10 @@ and license files. The CI workflow for the Git RPM is
 Arch packages are described by `packaging/arch/PKGBUILD`, with service
 install/removal messages in `packaging/arch/frameworkd.install`. The
 `framework-settings` meta-package installs the GUI, KCM, shared translations,
-and service packages. Install `framework-gui`, `framework-settings-translations`,
-and `frameworkd` directly for a non-KDE desktop, or `framework-kcm`,
-`framework-settings-translations`, and `frameworkd` for the System Settings
-module. The release
+and service packages. Install `framework-gui` and `frameworkd` directly for a
+non-KDE desktop, or `framework-kcm` and `frameworkd` for the System Settings
+module, adding `framework-settings-translations` (an optional dependency) for
+non-English languages. The release
 workflow creates a versioned source archive, stages these packaging files,
 sets the repository URL and version, and runs `makepkg`. The PKGBUILD expects
 that staged archive next to it, so it is not a direct `makepkg` invocation from
