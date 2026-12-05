@@ -1,7 +1,7 @@
 { pkgs ? import <nixpkgs> { } }:
 
 let
-  version = "1.0.0";
+  version = "1.1.0";
 in
 rec {
   frameworkd = pkgs.callPackage ./frameworkd.nix { inherit version; };
