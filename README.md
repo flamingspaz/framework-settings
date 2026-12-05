@@ -22,8 +22,8 @@ touchpad settings, and firmware and USB-C port information.
   command-line tools.
 - **Thermals:** live temperatures, fan speed and throttling status.
   Leave the fans on automatic, or fix their speed.
-- **Input:** fingerprint reader LED brightness, and haptic touchpad
-  feedback strength and click force.
+- **Input:** fingerprint reader LED brightness, a keyboard backlight timeout,
+  and haptic touchpad feedback strength and click force.
 - **System:** model, BIOS, EC and PD controller firmware versions, camera and
   microphone privacy switches, and what's connected to each USB-C port.
 
@@ -93,6 +93,28 @@ $ sudo systemctl disable --now frameworkd
 $ tar -tzf framework-kcm-<version>-x86_64.tar.gz | grep -v '/$' | sed 's|^|/|' | sudo xargs rm -f
 ```
 
+### NixOS (nixpkgs)
+
+As of NixOS 26.11 or Unstable, this project is included in nixpkgs directly.
+You can enable the program by adding `programs.framework-settings.enable = true;`
+to your `configuration.nix`.
+
+To install only the standalone GUI without the KCM, override the
+`framework-settings` package in your `configuration.nix` with
+`withKcm = false`:
+
+```nix
+programs.framework-settings.package = pkgs.framework-settings.override {
+  withGui = true;
+  withKcm = false;
+};
+```
+
+If you wish to receive faster updates, or are running an older version of NixOS,
+you can use either the Flakes or nix-channel method below to install this
+program instead. Note that if you use this method, you will need to compile
+the project locally.
+
 ### NixOS (Flakes)
 
 This project can be used by adding this repository as a flakes input
@@ -116,7 +138,11 @@ release; use `main` instead for development builds. Below is a basic
         modules = [
           ./hardware-configuration.nix
           framework-settings.nixosModules.framework-settings
-          { programs.framework-settings.enable = true; }
+          {
+            programs.framework-settings.enable = true;
+            # disable the nixpkgs version if present
+            disabledModules = [ "programs/framework-settings.nix" ];
+          }
           # rest of your system configuration here.
         ];
       };
@@ -164,6 +190,8 @@ in
     framework-settings.nixosModules.framework-settings
   ];
   programs.framework-settings.enable = true;
+  # disable the nixpkgs version if present
+  disabledModules = [ "programs/framework-settings.nix" ];
   # rest of your system configuration here.
 }
 ```
@@ -312,7 +340,11 @@ for an administrator password.
   only one place.
 - Haptic and click force settings only apply to the haptic touchpads found
   on the 13 Pro Input Cover.
-- Keyboard backlight is left to Plasma, which drives it through `cros_kbd_led_backlight`.
+- Keyboard backlight brightness is left to Plasma and Fn+Space. This module
+  only adds a timeout: it turns the backlight off after a period without
+  keyboard, touchpad or mouse input, and back on at the brightness it had. To
+  notice input, the service reads input events, but only keeps the time of
+  the last one.
 - USB-C port names follow `framework_tool --pdports`.
 
 ## Languages
