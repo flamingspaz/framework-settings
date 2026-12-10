@@ -7,6 +7,7 @@
 mod backlight;
 mod ec;
 mod polkit;
+mod sleep;
 mod state;
 
 use std::future::Future;
@@ -485,7 +486,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // Claim the name first so D-Bus activated clients don't wait on re-applying;
     // EC access is serialized anyway
-    let _conn = zbus::connection::Builder::system()?
+    let conn = zbus::connection::Builder::system()?
         .name(BUS_NAME)?
         .serve_at(OBJECT_PATH, daemon.clone())?
         .build()
@@ -496,6 +497,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         let daemon = daemon.clone();
         async move { daemon.reapply().await }
     });
+    tokio::spawn(sleep::run(daemon.clone(), conn.clone()));
     let backlight = tokio::spawn(backlight::run(daemon.clone()));
 
     let mut term = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())?;

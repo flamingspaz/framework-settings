@@ -525,6 +525,7 @@ dependencies = [
  "env_logger",
  "evdev",
  "framework_lib",
+ "futures-lite",
  "libc",
  "log",
  "serde",

@@ -39,6 +39,11 @@ every boot. The daemon saves the last value it set for each of these in
 `/var/lib/frameworkd/state.json` and applies it again when it starts.
 That's why the systemd unit is worth enabling at boot.
 
+Resuming from hibernation also goes through the BIOS, so the daemon listens
+for logind's `PrepareForSleep` signal and applies the saved settings again
+after every resume. logind doesn't say whether it was a suspend or a
+hibernation, and applying them after a suspend is harmless.
+
 While an override from the current boot is active, the saved charge limit
 isn't applied, so the EC stays at 100%.
 
@@ -52,7 +57,8 @@ back to automatic control.
 `OverrideChargeLimit` saves the current limit together with the kernel's
 boot ID (`/proc/sys/kernel/random/boot_id`), then sets the limit to 100%.
 When the daemon starts in a *different* boot, it puts the saved limit back.
-Restarting the daemon within the same boot keeps the override.
+Restarting the daemon or resuming from hibernation within the same boot keeps
+the override.
 
 While the override is active, `GetChargeSettings` reports the saved limit as
 `maxLimit` (not the 100% the EC is using) and sets `overrideActive`. The
