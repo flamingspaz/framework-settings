@@ -7,6 +7,7 @@
 mod backlight;
 mod ec;
 mod polkit;
+mod sleep;
 mod state;
 
 use std::future::Future;
@@ -54,6 +55,8 @@ struct Inner {
     backlight_timeout: watch::Sender<u32>,
     /// Brightness the backlight timeout turned off, to put back on input
     backlight_restore: Mutex<Option<u32>>,
+    /// Serializes re-applying the charge limit with the D-Bus methods that change it
+    charge_limit_lock: tokio::sync::Mutex<()>,
 }
 
 #[derive(Clone)]
@@ -74,6 +77,7 @@ impl Daemon {
             fan: Mutex::new(FanControl::Auto),
             backlight_timeout: watch::Sender::new(timeout),
             backlight_restore: Mutex::new(None),
+            charge_limit_lock: tokio::sync::Mutex::new(()),
         }))
     }
 
@@ -108,30 +112,10 @@ impl Daemon {
 
     /// Re-apply settings the hardware forgets or can't report back.
     async fn reapply(&self) {
+        self.reapply_charge_limits().await;
+        // Read state after the charge limit, which can take a while, so we
+        // don't put back values that were changed in the meantime
         let state = lock(&self.0.state).clone();
-        if let Some(o) = state
-            .charge_limit_override
-            .as_ref()
-            .filter(|o| o.boot_id != state::boot_id())
-        {
-            let max = o.restore_max;
-            // On failure keep the override so we try again on the next start
-            if self
-                .reapply_charge_limit("charge limit after override", max)
-                .await
-            {
-                log::info!("Charge limit override ended, restored limit to {max}%");
-                self.update_state(|s| {
-                    s.charge_limit = Some(o.restore_max);
-                    s.charge_limit_override = None;
-                });
-            }
-        } else if state.charge_limit_override.is_none() {
-            // An override from this boot keeps the EC at 100% until reboot
-            if let Some(max) = state.charge_limit {
-                self.reapply_charge_limit("charge limit", max).await;
-            }
-        }
         if let Some(rate) = state.charge_rate_limit.filter(|r| *r < 1.0) {
             let soc = state.charge_rate_soc;
             restore(
@@ -149,6 +133,40 @@ impl Daemon {
         }
         if let Some(force) = state.click_force {
             restore("click force", blocking(move || ec::set_click_force(&force))).await;
+        }
+    }
+
+    /// Re-apply the charge limit, or the override's 100%.
+    async fn reapply_charge_limits(&self) {
+        let _guard = self.0.charge_limit_lock.lock().await;
+        let state = lock(&self.0.state).clone();
+        match &state.charge_limit_override {
+            Some(o) if o.boot_id != state::boot_id() => {
+                let max = o.restore_max;
+                // On failure keep the override so we try again on the next start
+                if self
+                    .reapply_charge_limit("charge limit after override", max)
+                    .await
+                {
+                    log::info!("Charge limit override ended, restored limit to {max}%");
+                    self.update_state(|s| {
+                        s.charge_limit = Some(max);
+                        s.charge_limit_override = None;
+                    });
+                }
+            }
+            // An override from this boot keeps the EC at 100% until reboot.
+            // Hibernation keeps the boot ID but the BIOS resets the limit, so
+            // put the 100% back.
+            Some(_) => {
+                self.reapply_charge_limit("charge limit override", 100)
+                    .await;
+            }
+            None => {
+                if let Some(max) = state.charge_limit {
+                    self.reapply_charge_limit("charge limit", max).await;
+                }
+            }
         }
     }
 
@@ -296,6 +314,7 @@ impl Daemon {
         max: i32,
     ) -> Result<(), Error> {
         self.authorize(conn, &hdr, polkit::ACTION_BATTERY).await?;
+        let _guard = self.0.charge_limit_lock.lock().await;
         self.with_ec(move |ec| ec::set_charge_limit(ec, max))
             .await?;
         // An explicitly chosen limit replaces any pending override
@@ -313,6 +332,7 @@ impl Daemon {
         #[zbus(connection)] conn: &Connection,
     ) -> Result<(), Error> {
         self.authorize(conn, &hdr, polkit::ACTION_BATTERY).await?;
+        let _guard = self.0.charge_limit_lock.lock().await;
         if lock(&self.0.state).charge_limit_override.is_some() {
             return Ok(());
         }
@@ -337,6 +357,7 @@ impl Daemon {
         #[zbus(connection)] conn: &Connection,
     ) -> Result<(), Error> {
         self.authorize(conn, &hdr, polkit::ACTION_BATTERY).await?;
+        let _guard = self.0.charge_limit_lock.lock().await;
         let Some(o) = lock(&self.0.state).charge_limit_override.clone() else {
             return Ok(());
         };
@@ -485,17 +506,15 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // Claim the name first so D-Bus activated clients don't wait on re-applying;
     // EC access is serialized anyway
-    let _conn = zbus::connection::Builder::system()?
+    let conn = zbus::connection::Builder::system()?
         .name(BUS_NAME)?
         .serve_at(OBJECT_PATH, daemon.clone())?
         .build()
         .await?;
     log::info!("Serving {BUS_NAME} at {OBJECT_PATH}");
 
-    tokio::spawn({
-        let daemon = daemon.clone();
-        async move { daemon.reapply().await }
-    });
+    // Re-applies at startup and after every resume
+    let sleep = tokio::spawn(sleep::run(daemon.clone(), conn.clone()));
     let backlight = tokio::spawn(backlight::run(daemon.clone()));
 
     let mut term = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())?;
@@ -504,6 +523,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         _ = tokio::signal::ctrl_c() => {}
     }
 
+    // Stop any re-apply in progress, and don't start one while shutting down
+    sleep.abort();
+    let _ = sleep.await;
     daemon.restore_auto_fan().await;
     // Stop a fade in progress before putting the brightness back
     backlight.abort();

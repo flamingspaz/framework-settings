@@ -10,6 +10,7 @@ framework_lib = { git = "https://github.com/FrameworkComputer/framework-system",
 # Same major as framework_lib, needed to read SMBIOS structures it hands back
 dmidecode = { version = "1", default-features = false }
 zbus = { version = "5", default-features = false, features = ["tokio"] }
+futures-lite = { version = "2", default-features = false }
 zbus_polkit = { version = "5", default-features = false, features = ["tokio"] }
 # For ValueEnum::from_str on framework_lib's argument enums; same version it uses
 clap = "4"
