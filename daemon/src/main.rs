@@ -36,6 +36,11 @@ const CHARGE_LIMIT_SETTLE: Duration = Duration::from_secs(2);
 const TOUCHPAD_ATTEMPTS: u32 = 5;
 const TOUCHPAD_RETRY: Duration = Duration::from_secs(1);
 
+/// The EC can be busy right after resume, so a manual fan setting is sent
+/// again a few times before giving up.
+const FAN_ATTEMPTS: u32 = 3;
+const FAN_RETRY: Duration = Duration::from_secs(1);
+
 #[derive(Debug, zbus::DBusError)]
 #[zbus(prefix = "io.github.frameworkkcm.Error")]
 enum Error {
@@ -45,12 +50,20 @@ enum Error {
     Failed(String),
 }
 
-/// Last fan command we sent; the EC can't report it back
+/// Last fan command we sent; the EC can't report it back. Only changed while
+/// holding the EC lock, so it always matches what the EC was last told.
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum FanControl {
     Auto,
-    Duty(i32),
-    Rpm(i32),
+    /// `fan` < 0 means all fans, as in the D-Bus methods
+    Duty {
+        fan: i32,
+        percent: i32,
+    },
+    Rpm {
+        fan: i32,
+        rpm: i32,
+    },
 }
 
 struct Inner {
@@ -133,6 +146,8 @@ impl Daemon {
             )
             .await;
         }
+        // Before the touchpad, so fan control doesn't wait behind its retries
+        self.reapply_fan().await;
         self.reapply_touchpad().await;
     }
 
@@ -174,6 +189,34 @@ impl Daemon {
                 Err(e) => {
                     log::debug!("Failed to restore touchpad settings (attempt {attempt}): {e:?}");
                     tokio::time::sleep(TOUCHPAD_RETRY).await;
+                }
+            }
+        }
+    }
+
+    /// Hibernation hands the fans back to the EC, so send a manual fan setting
+    /// again. Fan control isn't saved, so only settings made since the daemon
+    /// started are sent.
+    async fn reapply_fan(&self) {
+        for attempt in 1..=FAN_ATTEMPTS {
+            let inner = self.0.clone();
+            // Read the setting under the EC lock, so a fan method or shutdown
+            // that ran first isn't undone
+            let result = self
+                .with_ec(move |ec| match *lock(&inner.fan) {
+                    FanControl::Auto => Ok(()),
+                    FanControl::Duty { fan, percent } => ec::set_fan_duty(ec, fan, percent),
+                    FanControl::Rpm { fan, rpm } => ec::set_fan_rpm(ec, fan, rpm),
+                })
+                .await;
+            match result {
+                Ok(()) => return,
+                Err(e) if attempt == FAN_ATTEMPTS => {
+                    log::warn!("Gave up restoring fan control after {FAN_ATTEMPTS} attempts: {e:?}")
+                }
+                Err(e) => {
+                    log::debug!("Failed to restore fan control (attempt {attempt}): {e:?}");
+                    tokio::time::sleep(FAN_RETRY).await;
                 }
             }
         }
@@ -244,13 +287,31 @@ impl Daemon {
 
     /// Hand fans back to the EC so we never leave them pinned when we exit.
     async fn restore_auto_fan(&self) {
-        if *lock(&self.0.fan) != FanControl::Auto {
-            restore(
-                "automatic fan control",
-                self.with_ec(|ec| ec::set_auto_fan(ec, -1)),
-            )
-            .await;
-        }
+        let inner = self.0.clone();
+        // Checked under the EC lock, so a re-apply that runs later sees Auto
+        let work = self.with_ec(move |ec| {
+            let mut fan = lock(&inner.fan);
+            if *fan != FanControl::Auto {
+                ec::set_auto_fan(ec, -1)?;
+                *fan = FanControl::Auto;
+            }
+            Ok(())
+        });
+        restore("automatic fan control", work).await;
+    }
+
+    /// Send a fan command and remember it, under the EC lock.
+    async fn set_fan<F>(&self, control: FanControl, send: F) -> Result<(), Error>
+    where
+        F: FnOnce(&CrosEc) -> Result<(), String> + Send + 'static,
+    {
+        let inner = self.0.clone();
+        self.with_ec(move |ec| {
+            send(ec)?;
+            *lock(&inner.fan) = control;
+            Ok(())
+        })
+        .await
     }
 }
 
@@ -320,8 +381,8 @@ impl Daemon {
     async fn get_fan_control(&self) -> Dict {
         let (mode, value) = match *lock(&self.0.fan) {
             FanControl::Auto => ("auto", 0),
-            FanControl::Duty(percent) => ("duty", percent),
-            FanControl::Rpm(rpm) => ("rpm", rpm),
+            FanControl::Duty { percent, .. } => ("duty", percent),
+            FanControl::Rpm { rpm, .. } => ("rpm", rpm),
         };
         dict! { "mode" => mode, "value" => value }
     }
@@ -444,10 +505,10 @@ impl Daemon {
         percent: i32,
     ) -> Result<(), Error> {
         self.authorize(conn, &hdr, polkit::ACTION_FAN).await?;
-        self.with_ec(move |ec| ec::set_fan_duty(ec, fan, percent))
-            .await?;
-        *lock(&self.0.fan) = FanControl::Duty(percent);
-        Ok(())
+        self.set_fan(FanControl::Duty { fan, percent }, move |ec| {
+            ec::set_fan_duty(ec, fan, percent)
+        })
+        .await
     }
 
     async fn set_fan_rpm(
@@ -458,10 +519,10 @@ impl Daemon {
         rpm: i32,
     ) -> Result<(), Error> {
         self.authorize(conn, &hdr, polkit::ACTION_FAN).await?;
-        self.with_ec(move |ec| ec::set_fan_rpm(ec, fan, rpm))
-            .await?;
-        *lock(&self.0.fan) = FanControl::Rpm(rpm);
-        Ok(())
+        self.set_fan(FanControl::Rpm { fan, rpm }, move |ec| {
+            ec::set_fan_rpm(ec, fan, rpm)
+        })
+        .await
     }
 
     async fn set_auto_fan(
@@ -471,9 +532,8 @@ impl Daemon {
         fan: i32,
     ) -> Result<(), Error> {
         self.authorize(conn, &hdr, polkit::ACTION_FAN).await?;
-        self.with_ec(move |ec| ec::set_auto_fan(ec, fan)).await?;
-        *lock(&self.0.fan) = FanControl::Auto;
-        Ok(())
+        self.set_fan(FanControl::Auto, move |ec| ec::set_auto_fan(ec, fan))
+            .await
     }
 
     // ----- Input & lighting ---------------------------------------------
