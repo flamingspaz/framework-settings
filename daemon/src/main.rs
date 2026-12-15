@@ -30,6 +30,12 @@ const OBJECT_PATH: &str = "/io/github/frameworkkcm/Daemon1";
 const CHARGE_LIMIT_ATTEMPTS: u32 = 5;
 const CHARGE_LIMIT_SETTLE: Duration = Duration::from_secs(2);
 
+/// After resume the touchpad can take a moment to come back, so touchpad
+/// settings are retried a few times. Saved values were accepted when they
+/// were set, so a failure means the touchpad isn't ready.
+const TOUCHPAD_ATTEMPTS: u32 = 5;
+const TOUCHPAD_RETRY: Duration = Duration::from_secs(1);
+
 #[derive(Debug, zbus::DBusError)]
 #[zbus(prefix = "io.github.frameworkkcm.Error")]
 enum Error {
@@ -57,6 +63,8 @@ struct Inner {
     backlight_restore: Mutex<Option<u32>>,
     /// Serializes re-applying the charge limit with the D-Bus methods that change it
     charge_limit_lock: tokio::sync::Mutex<()>,
+    /// Serializes touchpad writes, so a re-apply can't undo a newer setting
+    touchpad_lock: tokio::sync::Mutex<()>,
 }
 
 #[derive(Clone)]
@@ -78,6 +86,7 @@ impl Daemon {
             backlight_timeout: watch::Sender::new(timeout),
             backlight_restore: Mutex::new(None),
             charge_limit_lock: tokio::sync::Mutex::new(()),
+            touchpad_lock: tokio::sync::Mutex::new(()),
         }))
     }
 
@@ -124,15 +133,49 @@ impl Daemon {
             )
             .await;
         }
-        if let Some(v) = state.haptic_intensity {
-            restore(
-                "haptic intensity",
-                blocking(move || ec::set_haptic_intensity(v as i32)),
-            )
-            .await;
-        }
-        if let Some(force) = state.click_force {
-            restore("click force", blocking(move || ec::set_click_force(&force))).await;
+        self.reapply_touchpad().await;
+    }
+
+    /// Re-apply haptic intensity and click force, retrying while the touchpad
+    /// comes back after resume.
+    async fn reapply_touchpad(&self) {
+        for attempt in 1..=TOUCHPAD_ATTEMPTS {
+            let result = {
+                let _guard = self.0.touchpad_lock.lock().await;
+                // Read under the lock so a value set meanwhile is the one sent
+                let (haptic, click) = {
+                    let s = lock(&self.0.state);
+                    (s.haptic_intensity, s.click_force.clone())
+                };
+                if haptic.is_none() && click.is_none() {
+                    return;
+                }
+                blocking(move || {
+                    if let Some(v) = haptic {
+                        ec::set_haptic_intensity(v as i32)?;
+                    }
+                    if let Some(force) = click {
+                        ec::set_click_force(&force)?;
+                    }
+                    Ok(())
+                })
+                .await
+            };
+            match result {
+                Ok(()) => {
+                    if attempt > 1 {
+                        log::info!("Restored touchpad settings (attempt {attempt})");
+                    }
+                    return;
+                }
+                Err(e) if attempt == TOUCHPAD_ATTEMPTS => log::warn!(
+                    "Gave up restoring touchpad settings after {TOUCHPAD_ATTEMPTS} attempts: {e:?}"
+                ),
+                Err(e) => {
+                    log::debug!("Failed to restore touchpad settings (attempt {attempt}): {e:?}");
+                    tokio::time::sleep(TOUCHPAD_RETRY).await;
+                }
+            }
         }
     }
 
@@ -453,6 +496,7 @@ impl Daemon {
         value: i32,
     ) -> Result<(), Error> {
         self.authorize(conn, &hdr, polkit::ACTION_INPUT).await?;
+        let _guard = self.0.touchpad_lock.lock().await;
         blocking(move || ec::set_haptic_intensity(value)).await?;
         self.update_state(|s| s.haptic_intensity = Some(value as u8));
         Ok(())
@@ -465,6 +509,7 @@ impl Daemon {
         force: String,
     ) -> Result<(), Error> {
         self.authorize(conn, &hdr, polkit::ACTION_INPUT).await?;
+        let _guard = self.0.touchpad_lock.lock().await;
         let f = force.clone();
         blocking(move || ec::set_click_force(&f)).await?;
         self.update_state(|s| s.click_force = Some(force));
