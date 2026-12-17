@@ -7,6 +7,7 @@
 mod backlight;
 mod ec;
 mod polkit;
+mod schedule;
 mod sleep;
 mod state;
 
@@ -15,11 +16,12 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
 use framework_lib::chromium_ec::CrosEc;
-use tokio::sync::watch;
+use tokio::sync::{watch, Notify};
 use zbus::message::Header;
 use zbus::Connection;
 
 use ec::{dict, Dict};
+use schedule::{Due, Schedule};
 use state::{ChargeLimitOverride, State};
 
 const BUS_NAME: &str = "io.github.frameworkkcm.Daemon1";
@@ -78,6 +80,8 @@ struct Inner {
     charge_limit_lock: tokio::sync::Mutex<()>,
     /// Serializes touchpad writes, so a re-apply can't undo a newer setting
     touchpad_lock: tokio::sync::Mutex<()>,
+    /// Wakes the schedule task when the schedule changes
+    schedule_changed: Notify,
 }
 
 #[derive(Clone)]
@@ -100,6 +104,7 @@ impl Daemon {
             backlight_restore: Mutex::new(None),
             charge_limit_lock: tokio::sync::Mutex::new(()),
             touchpad_lock: tokio::sync::Mutex::new(()),
+            schedule_changed: Notify::new(),
         }))
     }
 
@@ -132,13 +137,29 @@ impl Daemon {
         state.save();
     }
 
-    /// Re-apply settings the hardware forgets or can't report back.
+    /// Re-apply settings the hardware forgets or can't report back, after
+    /// taking in scheduled changes that came due while off or asleep.
     async fn reapply(&self) {
+        let due = self.take_scheduled_changes();
         self.reapply_charge_limits().await;
-        // Read state after the charge limit, which can take a while, so we
-        // don't put back values that were changed in the meantime
+        // A scheduled change back to full speed has to be sent: after a
+        // suspend the EC still has the old limit
+        self.reapply_charge_rate(due.rate.is_some()).await;
+        // Before the touchpad, so fan control doesn't wait behind its retries
+        self.reapply_fan().await;
+        self.reapply_touchpad().await;
+    }
+
+    /// Send the saved charge rate limit. No limit (1.0) is what the EC starts
+    /// with after a reset, so it's only sent when `even_unlimited` is set.
+    async fn reapply_charge_rate(&self, even_unlimited: bool) {
+        // Read state now, after the charge limit, which can take a while, so
+        // we don't put back values that were changed in the meantime
         let state = lock(&self.0.state).clone();
-        if let Some(rate) = state.charge_rate_limit.filter(|r| *r < 1.0) {
+        if let Some(rate) = state
+            .charge_rate_limit
+            .filter(|r| even_unlimited || *r < 1.0)
+        {
             let soc = state.charge_rate_soc;
             restore(
                 "charge rate limit",
@@ -146,9 +167,47 @@ impl Daemon {
             )
             .await;
         }
-        // Before the touchpad, so fan control doesn't wait behind its retries
-        self.reapply_fan().await;
-        self.reapply_touchpad().await;
+    }
+
+    /// Save the values of scheduled changes that have come due since last
+    /// time. Returns them; applying them to the EC is up to the caller.
+    fn take_scheduled_changes(&self) -> Due {
+        let mut state = lock(&self.0.state);
+        let due = state.charge_schedule.take_due(schedule::now());
+        if due.is_empty() {
+            // Not worth a write: nothing came due before the new mark either
+            return due;
+        }
+        log::info!(
+            "Scheduled charge change: limit {:?}, rate {:?}",
+            due.limit,
+            due.rate
+        );
+        if let Some(limit) = due.limit {
+            state.charge_limit = Some(limit);
+            // An override keeps 100% until the next boot, then goes to the scheduled limit
+            if let Some(o) = state.charge_limit_override.as_mut() {
+                o.restore_max = limit;
+            }
+        }
+        if let Some(rate) = due.rate {
+            state.charge_rate_limit = Some(rate);
+        }
+        state.save();
+        due
+    }
+
+    async fn apply_scheduled_changes(&self, due: Due) {
+        if due.limit.is_some() {
+            self.reapply_charge_limits().await;
+        }
+        if due.rate.is_some() {
+            self.reapply_charge_rate(true).await;
+        }
+    }
+
+    fn next_scheduled_change(&self, now: i64) -> Option<i64> {
+        lock(&self.0.state).charge_schedule.next(now)
     }
 
     /// Re-apply haptic intensity and click force, retrying while the touchpad
@@ -373,6 +432,28 @@ impl Daemon {
         })
     }
 
+    /// `enabled`, and `entries` with `days`, `time`, `limit` and `rate`
+    /// (-1 where an entry leaves the value alone).
+    async fn get_charge_schedule(&self) -> Dict {
+        let schedule = lock(&self.0.state).charge_schedule.clone();
+        let entries: Vec<Dict> = schedule
+            .entries
+            .into_iter()
+            .map(|e| {
+                dict! {
+                    "days" => e.days,
+                    "time" => e.time,
+                    "limit" => e.limit.map_or(-1, i32::from),
+                    "rate" => e.rate.unwrap_or(-1.0),
+                }
+            })
+            .collect();
+        dict! {
+            "enabled" => schedule.enabled,
+            "entries" => entries,
+        }
+    }
+
     /// Returns (sensors, fans, throttle)
     async fn get_thermal(&self) -> Result<(Vec<Dict>, Vec<Dict>, Dict), Error> {
         self.with_ec(ec::thermal).await
@@ -491,6 +572,36 @@ impl Daemon {
             s.charge_rate_limit = Some(rate);
             s.charge_rate_soc = soc;
         });
+        Ok(())
+    }
+
+    /// Replace the charge schedule, then apply the change in effect now.
+    /// Entries as `GetChargeSchedule` returns them.
+    async fn set_charge_schedule(
+        &self,
+        #[zbus(header)] hdr: Header<'_>,
+        #[zbus(connection)] conn: &Connection,
+        enabled: bool,
+        entries: Vec<Dict>,
+    ) -> Result<(), Error> {
+        self.authorize(conn, &hdr, polkit::ACTION_BATTERY).await?;
+        let entries = entries
+            .iter()
+            .map(schedule::parse_entry)
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(Error::Failed)?;
+        schedule::validate(enabled, &entries).map_err(Error::Failed)?;
+        self.update_state(|s| {
+            s.charge_schedule = Schedule {
+                enabled,
+                entries,
+                applied_until: None,
+            };
+        });
+        let due = self.take_scheduled_changes();
+        self.apply_scheduled_changes(due).await;
+        // The task may be waiting for a change that's no longer scheduled
+        self.0.schedule_changed.notify_one();
         Ok(())
     }
 
@@ -620,6 +731,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // Re-applies at startup and after every resume
     let sleep = tokio::spawn(sleep::run(daemon.clone(), conn.clone()));
+    let schedule = tokio::spawn(schedule::run(daemon.clone()));
     let backlight = tokio::spawn(backlight::run(daemon.clone()));
 
     let mut term = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())?;
@@ -631,6 +743,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Stop any re-apply in progress, and don't start one while shutting down
     sleep.abort();
     let _ = sleep.await;
+    schedule.abort();
+    let _ = schedule.await;
     daemon.restore_auto_fan().await;
     // Stop a fade in progress before putting the brightness back
     backlight.abort();

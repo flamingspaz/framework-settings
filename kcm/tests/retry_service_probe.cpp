@@ -7,7 +7,12 @@
 
 #include <QDBusConnection>
 #include <QDBusContext>
+#include <QDBusMetaType>
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
 #include <QSignalSpy>
+#include <QStandardPaths>
 #include <QtTest>
 
 namespace {
@@ -20,6 +25,9 @@ namespace {
     public:
         bool powerAvailable = false;
         int powerCalls = 0;
+        bool scheduleEnabled = false;
+        QList<QVariantMap> scheduleEntries;
+        int scheduleSets = 0;
 
     public Q_SLOTS:
         QVariantMap GetSystemInfo() const { return {{QStringLiteral("product"), QStringLiteral("Probe Laptop")}}; }
@@ -40,6 +48,19 @@ namespace {
                     {QStringLiteral("overrideActive"), false}};
         }
 
+        // aa{sv} like frameworkd, not av
+        QVariantMap GetChargeSchedule() const {
+            return {{QStringLiteral("enabled"), scheduleEnabled},
+                    {QStringLiteral("entries"), QVariant::fromValue(scheduleEntries)}};
+        }
+
+        // Only callable with the signature frameworkd has: baa{sv}
+        void SetChargeSchedule(bool enabled, const QList<QVariantMap> &entries) {
+            ++scheduleSets;
+            scheduleEnabled = enabled;
+            scheduleEntries = entries;
+        }
+
         QVariantMap GetFanControl() const {
             return {{QStringLiteral("mode"), QStringLiteral("auto")}, {QStringLiteral("value"), 0}};
         }
@@ -57,7 +78,117 @@ class RetryServiceProbe final : public QObject {
     Q_OBJECT
 
 private Q_SLOTS:
-    void initTestCase() { KLocalizedString::setApplicationDomain(QByteArrayLiteral("kcm_framework")); }
+    void initTestCase() {
+        KLocalizedString::setApplicationDomain(QByteArrayLiteral("kcm_framework"));
+        qDBusRegisterMetaType<QList<QVariantMap>>();
+        // Keep the legacy schedule file away from the real configuration
+        QStandardPaths::setTestModeEnabled(true);
+    }
+
+    static QString legacyScheduleFile() {
+        return QStandardPaths::writableLocation(QStandardPaths::ConfigLocation) +
+            QStringLiteral("/framework-kcm/schedule.json");
+    }
+
+    void scheduleRoundTripsThroughTheDaemon() {
+        auto bus = QDBusConnection::systemBus();
+        QVERIFY(bus.registerService(QString::fromLatin1(s_service)));
+        FakeDaemon daemon;
+        daemon.scheduleEnabled = true;
+        daemon.scheduleEntries = {{{QStringLiteral("days"), QStringList{QStringLiteral("Sat")}},
+                                   {QStringLiteral("time"), QStringLiteral("09:00")},
+                                   {QStringLiteral("limit"), 90},
+                                   {QStringLiteral("rate"), -1.0}}};
+        QVERIFY(bus.registerObject(QString::fromLatin1(s_path), &daemon, QDBusConnection::ExportAllSlots));
+
+        FrameworkKcm settings(nullptr, KPluginMetaData());
+        QSignalSpy saved(&settings, &FrameworkKcm::scheduleSaved);
+        settings.load();
+        QTRY_VERIFY(settings.scheduleEnabled());
+        QCOMPARE(settings.schedules().size(), 1);
+        const auto loaded = settings.schedules().first().toMap();
+        QCOMPARE(loaded.value(QStringLiteral("days")).toStringList(), QStringList{QStringLiteral("Sat")});
+        QCOMPARE(loaded.value(QStringLiteral("limit")).toInt(), 90);
+        QCOMPARE(loaded.value(QStringLiteral("rate")).toDouble(), -1.0);
+        QVERIFY(!settings.legacySchedule());
+
+        // Speed only, slightly off the 0.1 grid
+        const QVariantList entries{
+            QVariantMap{{QStringLiteral("days"), QStringList{QStringLiteral("Mon"), QStringLiteral("Tue")}},
+                        {QStringLiteral("time"), QStringLiteral("22:00")},
+                        {QStringLiteral("limit"), -1},
+                        {QStringLiteral("rate"), 0.30000000000000004}}};
+        QVERIFY(settings.configureSchedule(true, entries));
+        QVERIFY(settings.busy());
+        QTRY_COMPARE(saved.count(), 1);
+        QVERIFY(!settings.busy());
+        QCOMPARE(daemon.scheduleSets, 1);
+        QVERIFY(daemon.scheduleEnabled);
+        QCOMPARE(daemon.scheduleEntries.size(), 1);
+        const auto sent = daemon.scheduleEntries.first();
+        QCOMPARE(sent.value(QStringLiteral("days")).toStringList(),
+                 (QStringList{QStringLiteral("Mon"), QStringLiteral("Tue")}));
+        QCOMPARE(sent.value(QStringLiteral("time")).toString(), QStringLiteral("22:00"));
+        QCOMPARE(sent.value(QStringLiteral("limit")).toInt(), -1);
+        QCOMPARE(sent.value(QStringLiteral("rate")).toDouble(), 0.3);
+        QCOMPARE(settings.schedules().first().toMap().value(QStringLiteral("rate")).toDouble(), 0.3);
+
+        bus.unregisterObject(QString::fromLatin1(s_path));
+        bus.unregisterService(QString::fromLatin1(s_service));
+    }
+
+    void invalidScheduleIsRejectedBeforeSending() {
+        auto bus = QDBusConnection::systemBus();
+        QVERIFY(bus.registerService(QString::fromLatin1(s_service)));
+        FakeDaemon daemon;
+        QVERIFY(bus.registerObject(QString::fromLatin1(s_path), &daemon, QDBusConnection::ExportAllSlots));
+
+        FrameworkKcm settings(nullptr, KPluginMetaData());
+        const QVariantList neither{QVariantMap{{QStringLiteral("days"), QStringList{QStringLiteral("Mon")}},
+                                               {QStringLiteral("time"), QStringLiteral("07:00")},
+                                               {QStringLiteral("limit"), -1},
+                                               {QStringLiteral("rate"), -1.0}}};
+        QVERIFY(!settings.configureSchedule(true, neither));
+        QVERIFY(!settings.errorMessage().isEmpty());
+        QVERIFY(!settings.busy());
+        QTest::qWait(200);
+        QCOMPARE(daemon.scheduleSets, 0);
+
+        bus.unregisterObject(QString::fromLatin1(s_path));
+        bus.unregisterService(QString::fromLatin1(s_service));
+    }
+
+    void legacyScheduleIsOfferedAndRemovedOnSave() {
+        const auto path = legacyScheduleFile();
+        QVERIFY(QDir().mkpath(QFileInfo(path).absolutePath()));
+        QFile file(path);
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write(R"({"enabled": true, "schedules": [{"days": ["Sun"], "time": "20:00", "limit": 60}]})");
+        file.close();
+
+        auto bus = QDBusConnection::systemBus();
+        QVERIFY(bus.registerService(QString::fromLatin1(s_service)));
+        FakeDaemon daemon;
+        QVERIFY(bus.registerObject(QString::fromLatin1(s_path), &daemon, QDBusConnection::ExportAllSlots));
+
+        FrameworkKcm settings(nullptr, KPluginMetaData());
+        QSignalSpy saved(&settings, &FrameworkKcm::scheduleSaved);
+        settings.load();
+        QTRY_VERIFY(settings.legacySchedule());
+        QVERIFY(settings.scheduleEnabled());
+        const auto legacy = settings.schedules().first().toMap();
+        QCOMPARE(legacy.value(QStringLiteral("limit")).toInt(), 60);
+        QCOMPARE(legacy.value(QStringLiteral("rate")).toDouble(), -1.0);
+
+        QVERIFY(settings.configureSchedule(true, settings.schedules()));
+        QTRY_COMPARE(saved.count(), 1);
+        QCOMPARE(daemon.scheduleSets, 1);
+        QVERIFY(!settings.legacySchedule());
+        QVERIFY(!QFile::exists(path));
+
+        bus.unregisterObject(QString::fromLatin1(s_path));
+        bus.unregisterService(QString::fromLatin1(s_service));
+    }
 
     void retryReadsPowerAfterInitialFailure() {
         auto bus = QDBusConnection::systemBus();
