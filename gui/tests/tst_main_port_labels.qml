@@ -84,6 +84,18 @@ Item {
             return null;
         }
 
+        function test_touchpadFirmwareOnlyWithAHapticTouchpad() {
+            const label = findByObjectName(mainWindow.contentItem, "touchpadFirmware");
+            verify(label !== null, "Missing touchpad firmware label");
+            // The page isn't shown here, so check what drives `visible`
+            compare(label.present, false);
+            kcm.systemInfo = Object.assign({}, kcm.systemInfo, {touchpadFirmware: "v0A05"});
+            compare(label.present, true);
+            compare(label.text, "v0A05");
+            kcm.systemInfo = Object.assign({}, kcm.systemInfo, {touchpadFirmware: ""});
+            compare(label.present, false);
+        }
+
         function test_portVoltageUsesLocaleDecimalSeparator() {
             const label = findByObjectName(mainWindow.contentItem, "portStatus");
             verify(label !== null, "Missing port status label");

@@ -108,7 +108,7 @@ the user's language.
 
 | Method | Returns |
 |---|---|
-| `GetSystemInfo()` | `a{sv}`: product, BIOS and EC versions, `pdVersions` (`aa{sv}`), privacy switches, `daemonVersion` |
+| `GetSystemInfo()` | `a{sv}`: product, BIOS and EC versions, `pdVersions` (`aa{sv}`), `touchpadFirmware` (haptic touchpad, empty without one), privacy switches, `daemonVersion` |
 | `GetPower()` | `a{sv}`: AC and battery state (not used by the KCM; handy with `busctl`) |
 | `GetChargeSettings()` | `a{sv}`: `maxLimit`, `overrideActive`, `rateLimit`, `rateLimitSoc` |
 | `GetThermal()` | `(aa{sv} sensors, aa{sv} fans, a{sv} throttle)` |

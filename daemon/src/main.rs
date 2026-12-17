@@ -350,6 +350,16 @@ impl Daemon {
     async fn get_system_info(&self) -> Result<Dict, Error> {
         let mut info = self.with_ec(|ec| Ok(ec::system_info(ec))).await?;
         info.insert("daemonVersion".into(), ec::val(env!("CARGO_PKG_VERSION")));
+        // Under the touchpad lock, so the register reads don't interleave with
+        // a haptic setting being sent
+        let touchpad = {
+            let _guard = self.0.touchpad_lock.lock().await;
+            blocking(|| Ok(ec::haptic_touchpad_firmware())).await?
+        };
+        info.insert(
+            "touchpadFirmware".into(),
+            ec::val(touchpad.unwrap_or_default()),
+        );
         Ok(info)
     }
 
