@@ -182,7 +182,7 @@ intended for distribution.
 
 To preview either UI without Framework hardware or the daemon, launch it with
 fixture mode enabled. Readings are simulated, setting changes stay in memory,
-and scheduling does not create systemd units:
+and schedules aren't sent to the service:
 
 ```sh
 FRAMEWORK_KCM_FIXTURE=1 kcmshell6 kcm_framework

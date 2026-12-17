@@ -17,9 +17,9 @@ touchpad settings, and firmware and USB-C port information.
 - **Battery:** set a charge limit, charge to 100% once with _Override Charge
   Limit_ (the limit comes back after the next restart), and slow down
   charging to reduce heat and battery wear.
-- **Schedule:** apply different charge limits on selected weekdays and times
-  using user systemd timers. Scheduling requires the Framework System
-  command-line tools.
+- **Schedule:** change the charge limit, the charging speed or both at set
+  times on selected weekdays, for example to charge slowly overnight. The
+  service runs the schedule, so enable it to start at boot.
 - **Thermals:** live temperatures, fan speed and throttling status.
   Leave the fans on automatic, or fix their speed.
 - **Input:** fingerprint reader LED brightness, a keyboard backlight timeout,

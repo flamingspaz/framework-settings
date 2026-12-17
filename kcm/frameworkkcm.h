@@ -56,6 +56,12 @@ class FrameworkKcm : public KQuickConfigModule {
     Q_PROPERTY(QVariantMap powerInfo READ powerInfo NOTIFY powerChanged)
     Q_PROPERTY(bool scheduleEnabled READ scheduleEnabled NOTIFY scheduleChanged)
     Q_PROPERTY(QVariantList schedules READ schedules NOTIFY scheduleChanged)
+    // A schedule saved by an earlier version as user systemd timers; it runs
+    // nowhere until it's saved to frameworkd
+    Q_PROPERTY(bool legacySchedule READ legacySchedule NOTIFY scheduleChanged)
+    // False when frameworkd.service is known not to start at boot, so schedules
+    // only run once something starts it
+    Q_PROPERTY(bool serviceStartsAtBoot READ serviceStartsAtBoot NOTIFY serviceStartsAtBootChanged)
     // Unsaved edits on the schedule page; they count towards needsSave so Apply,
     // Reset and the unsaved-changes prompts cover them too
     Q_PROPERTY(bool scheduleDirty READ scheduleDirty WRITE setScheduleDirty NOTIFY scheduleDirtyChanged)
@@ -103,7 +109,7 @@ public:
 #endif
 
     [[nodiscard]] bool daemonAvailable() const { return m_daemonAvailable; }
-    [[nodiscard]] bool busy() const { return m_busy; }
+    [[nodiscard]] bool busy() const { return m_busy || m_scheduleBusy; }
     [[nodiscard]] QString errorMessage() const { return m_errorMessage; }
     [[nodiscard]] bool fixtureMode() const { return m_fixtureMode; }
     [[nodiscard]] QString fixtureModel() const { return m_fixtureModel; }
@@ -117,6 +123,8 @@ public:
     [[nodiscard]] QVariantMap powerInfo() const { return m_powerInfo; }
     [[nodiscard]] bool scheduleEnabled() const { return m_scheduleEnabled; }
     [[nodiscard]] QVariantList schedules() const { return m_schedules; }
+    [[nodiscard]] bool legacySchedule() const { return m_legacySchedule; }
+    [[nodiscard]] bool serviceStartsAtBoot() const { return m_serviceStartsAtBoot; }
     [[nodiscard]] bool scheduleDirty() const { return m_scheduleDirty; }
 
     void setScheduleDirty(bool dirty);
@@ -176,6 +184,8 @@ public:
 
     Q_INVOKABLE QString fanDisplayName(const QString &position, const QString &fallback) const;
 
+    // Checks the entries and sends them to frameworkd. Returns false if they're
+    // invalid; scheduleSaved() follows once the daemon has them
     Q_INVOKABLE bool configureSchedule(bool enabled, const QVariantList &schedules);
 
     // Charge to 100% until the next boot; applied immediately, not on Apply
@@ -215,6 +225,10 @@ Q_SIGNALS:
 
     void scheduleDirtyChanged();
 
+    void scheduleSaved();
+
+    void serviceStartsAtBootChanged();
+
     // Apply and Reset also cover the schedule page, which keeps its own edits
     void scheduleSaveRequested();
 
@@ -239,11 +253,14 @@ private:
 
     void loadFixture();
 
-    void loadSchedule();
+    void readServiceStartsAtBoot();
+
+    // Show a schedule saved by an earlier version; true if there was one
+    bool loadLegacySchedule();
+
+    void removeLegacySchedule();
 
     void updateFixtureProfile();
-
-    bool applyScheduleUnits(bool enabled, const QVariantList &schedules);
 
     template<typename T>
     void syncSetting(T FrameworkSettings::*field, const T &value);
@@ -262,6 +279,8 @@ private:
     void runAction(const QString &method);
 
     void setBusy(bool busy);
+
+    void setScheduleBusy(bool busy);
 
     void setDaemonAvailable(bool available);
 
@@ -284,6 +303,7 @@ private:
 #endif
     bool m_daemonAvailable = true;
     bool m_busy = false;
+    bool m_scheduleBusy = false;
     bool m_fixtureMode = false;
     QString m_fixtureModel;
     bool m_supportsKeyboardBacklight = false;
@@ -306,4 +326,6 @@ private:
     bool m_chargeLimitOverridden = false;
     bool m_scheduleEnabled = false;
     QVariantList m_schedules;
+    bool m_legacySchedule = false;
+    bool m_serviceStartsAtBoot = true;
 };

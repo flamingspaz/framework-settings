@@ -8,15 +8,12 @@
 #include <QDBusConnection>
 #include <QDBusPendingCallWatcher>
 #include <QDBusVariant>
-#include <QDir>
 #include <QFile>
-#include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QProcess>
 #include <QRegularExpression>
-#include <QSaveFile>
 #include <QSet>
 #include <QStandardPaths>
 
@@ -32,6 +29,41 @@ namespace {
     constexpr int s_liveInterval = 2000;
     // Writes may wait on a polkit password prompt
     constexpr int s_writeTimeout = 5 * 60 * 1000;
+
+    // Where versions before the daemon ran schedules kept them
+    QString legacyScheduleFile() {
+        return QStandardPaths::writableLocation(QStandardPaths::ConfigLocation) + u"/framework-kcm/schedule.json"_s;
+    }
+
+    QString legacyUnitDir() {
+        return QStandardPaths::writableLocation(QStandardPaths::ConfigLocation) + u"/systemd/user"_s;
+    }
+
+    // -1 for "don't change"; otherwise in the daemon's range, with the speed
+    // in tenths so it compares equal after a round trip
+    int scheduleLimit(const QVariant &value) {
+        const int limit = value.isValid() ? value.toInt() : -1;
+        return limit < 0 ? -1 : std::clamp(limit, 25, 100);
+    }
+
+    double scheduleRate(const QVariant &value) {
+        const double rate = value.isValid() ? value.toDouble() : -1.0;
+        return rate <= 0.0 ? -1.0 : std::clamp(qRound(rate * 10), 1, 10) / 10.0;
+    }
+
+    QVariantMap scheduleEntry(const QVariantMap &entry) {
+        return {{u"days"_s, entry.value(u"days"_s).toStringList()},
+                {u"time"_s, entry.value(u"time"_s).toString()},
+                {u"limit"_s, scheduleLimit(entry.value(u"limit"_s))},
+                {u"rate"_s, scheduleRate(entry.value(u"rate"_s))}};
+    }
+
+    QVariantList defaultSchedules() {
+        return {QVariantMap{{u"days"_s, QStringList{u"Mon"_s, u"Tue"_s, u"Wed"_s, u"Thu"_s, u"Fri"_s}},
+                            {u"time"_s, u"08:00"_s},
+                            {u"limit"_s, 80},
+                            {u"rate"_s, -1.0}}};
+    }
 
     // Recursively turn QDBusArgument/QDBusVariant into plain QVariantMap/List,
     // which is what QML can work with.
@@ -136,10 +168,7 @@ FrameworkKcm::FrameworkKcm(QObject *parent, const KPluginMetaData &data) : KQuic
         })) {
         m_fixtureModel = u"framework-13-pro"_s;
     }
-    m_schedules = {QVariantMap{{u"days"_s, QStringList{u"Mon"_s, u"Tue"_s, u"Wed"_s, u"Thu"_s, u"Fri"_s}},
-                               {u"time"_s, u"08:00"_s},
-                               {u"limit"_s, 80}}};
-    loadSchedule();
+    m_schedules = defaultSchedules();
     if (m_fixtureMode) {
         m_current.chargeLimit = 80;
         m_current.fpLedLevel = u"auto"_s;
@@ -218,7 +247,27 @@ void FrameworkKcm::readService() {
     }
 
     loadSettings();
+    readServiceStartsAtBoot();
     refreshLive();
+}
+
+void FrameworkKcm::readServiceStartsAtBoot() {
+    // Unprivileged; any state but "disabled" (enabled, static, masked...) needs no hint
+    auto msg = QDBusMessage::createMethodCall(u"org.freedesktop.systemd1"_s, u"/org/freedesktop/systemd1"_s,
+                                              u"org.freedesktop.systemd1.Manager"_s, u"GetUnitFileState"_s);
+    msg.setArguments({u"frameworkd.service"_s});
+    auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::systemBus().asyncCall(msg), this);
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this](QDBusPendingCallWatcher *w) {
+        w->deleteLater();
+        if (w->isError()) {
+            return;
+        }
+        const bool startsAtBoot = replyArg(w->reply(), 0).toString() != u"disabled"_s;
+        if (m_serviceStartsAtBoot != startsAtBoot) {
+            m_serviceStartsAtBoot = startsAtBoot;
+            Q_EMIT serviceStartsAtBootChanged();
+        }
+    });
 }
 
 void FrameworkKcm::readPower(const std::function<void()> &finished) {
@@ -420,6 +469,26 @@ void FrameworkKcm::loadSettings() {
             syncSetting(&FrameworkSettings::chargeRateLimit, map.value(u"rateLimit"_s, 1.0).toDouble());
             syncSetting(&FrameworkSettings::chargeRateSoc, qRound(map.value(u"rateLimitSoc"_s, -1.0).toDouble()));
             settingsEdited();
+        },
+        onError);
+
+    call(
+        u"GetChargeSchedule"_s, {},
+        [this](const QDBusMessage &reply) {
+            const auto map = replyArg(reply, 0).toMap();
+            const bool enabled = map.value(u"enabled"_s).toBool();
+            QVariantList entries;
+            for (const auto &item: map.value(u"entries"_s).toList()) {
+                entries.append(scheduleEntry(item.toMap()));
+            }
+            // Nothing saved in the daemon yet; offer one from an earlier version
+            if (!enabled && entries.isEmpty() && loadLegacySchedule()) {
+                return;
+            }
+            m_legacySchedule = false;
+            m_scheduleEnabled = enabled;
+            m_schedules = entries.isEmpty() ? defaultSchedules() : entries;
+            Q_EMIT scheduleChanged();
         },
         onError);
 
@@ -700,33 +769,59 @@ void FrameworkKcm::updateNeedsSave() {
 #endif
 }
 
-void FrameworkKcm::loadSchedule() {
-    const auto path =
-        QStandardPaths::writableLocation(QStandardPaths::ConfigLocation) + u"/framework-kcm/schedule.json"_s;
-    QFile file(path);
+bool FrameworkKcm::loadLegacySchedule() {
+    QFile file(legacyScheduleFile());
     if (!file.open(QIODevice::ReadOnly)) {
-        return;
+        return false;
     }
-    const auto document = QJsonDocument::fromJson(file.readAll());
-    if (!document.isObject()) {
-        return;
-    }
-    const auto object = document.object();
+    const auto object = QJsonDocument::fromJson(file.readAll()).object();
     QVariantList loaded;
     for (const auto &value: object.value(u"schedules"_s).toArray()) {
-        const auto entry = value.toObject();
-        QStringList days;
-        for (const auto &day: entry.value(u"days"_s).toArray()) {
-            days.append(day.toString());
-        }
-        loaded.append(QVariantMap{{u"days"_s, days},
-                                  {u"time"_s, entry.value(u"time"_s).toString()},
-                                  {u"limit"_s, entry.value(u"limit"_s).toInt(80)}});
+        loaded.append(scheduleEntry(value.toObject().toVariantMap()));
     }
-    if (!loaded.isEmpty()) {
-        m_schedules = loaded;
+    if (loaded.isEmpty()) {
+        return false;
     }
+    m_legacySchedule = true;
     m_scheduleEnabled = object.value(u"enabled"_s).toBool();
+    m_schedules = loaded;
+    Q_EMIT scheduleChanged();
+    return true;
+}
+
+// Best effort: the daemon has the schedule now, and the old timers never had
+// access to the EC anyway
+void FrameworkKcm::removeLegacySchedule() {
+    const auto runSystemctl = [](const QStringList &arguments) {
+        QProcess process;
+        process.start(u"systemctl"_s, QStringList{u"--user"_s} + arguments);
+        if (!process.waitForStarted(5000) || !process.waitForFinished(15000)) {
+            process.kill();
+            process.waitForFinished();
+        }
+    };
+    const auto dir = legacyUnitDir();
+    QStringList names{u"framework-charge-limit"_s};
+    for (int index = 0; index < 100; ++index) {
+        names.append(u"framework-charge-limit-%1"_s.arg(index));
+    }
+    QStringList timers;
+    for (const auto &name: std::as_const(names)) {
+        if (QFile::exists(dir + u"/%1.timer"_s.arg(name))) {
+            timers.append(name + u".timer"_s);
+        }
+    }
+    if (!timers.isEmpty()) {
+        runSystemctl(QStringList{u"disable"_s, u"--now"_s} + timers);
+    }
+    for (const auto &name: std::as_const(names)) {
+        QFile::remove(dir + u"/%1.timer"_s.arg(name));
+        QFile::remove(dir + u"/%1.service"_s.arg(name));
+    }
+    if (!timers.isEmpty()) {
+        runSystemctl({u"daemon-reload"_s});
+    }
+    QFile::remove(legacyScheduleFile());
 }
 
 bool FrameworkKcm::configureSchedule(const bool enabled, const QVariantList &schedules) {
@@ -740,169 +835,71 @@ bool FrameworkKcm::configureSchedule(const bool enabled, const QVariantList &sch
         return false;
     }
     for (const auto &item: schedules) {
-        const auto entry = item.toMap();
-        QStringList days = entry.value(u"days"_s).toStringList();
+        const auto entry = scheduleEntry(item.toMap());
+        const auto days = entry.value(u"days"_s).toStringList();
         const auto time = entry.value(u"time"_s).toString();
         if (enabled && (days.isEmpty() || !timePattern.match(time).hasMatch())) {
             setError(i18n("Each schedule needs at least one day and a valid time in HH:MM format."));
             return false;
         }
-        if (enabled) {
-            QSet<QString> entryDays;
-            for (const auto &day: days) {
-                if (!validDays.contains(day) || entryDays.contains(day)) {
-                    setError(i18n("Each schedule must use unique weekdays."));
-                    return false;
-                }
-                entryDays.insert(day);
-                const auto key = day + u"|"_s + time;
-                if (scheduleKeys.contains(key)) {
-                    setError(i18n("The same weekday and time cannot be scheduled more than once."));
-                    return false;
-                }
-                scheduleKeys.insert(key);
-            }
-        }
-        normalized.append(QVariantMap{
-            {u"days"_s, days}, {u"time"_s, time}, {u"limit"_s, std::clamp(entry.value(u"limit"_s).toInt(), 25, 100)}});
-    }
-
-    if (!m_fixtureMode && !applyScheduleUnits(enabled, normalized)) {
-        return false;
-    }
-    if (!m_fixtureMode) {
-        const auto path =
-            QStandardPaths::writableLocation(QStandardPaths::ConfigLocation) + u"/framework-kcm/schedule.json"_s;
-        QSaveFile file(path);
-        if (!QDir().mkpath(QFileInfo(path).absolutePath()) || !file.open(QIODevice::WriteOnly)) {
-            setError(i18n("Could not save the charge schedule configuration."));
+        if (enabled && entry.value(u"limit"_s).toInt() < 0 && entry.value(u"rate"_s).toDouble() < 0) {
+            setError(i18n("Each schedule needs a charge limit, a charge speed, or both."));
             return false;
         }
-        QJsonArray entries;
-        for (const auto &item: normalized) {
-            const auto entry = item.toMap();
-            QJsonArray days;
-            for (const auto &day: entry.value(u"days"_s).toStringList()) {
-                days.append(day);
+        QSet<QString> entryDays;
+        for (const auto &day: days) {
+            if (!validDays.contains(day) || entryDays.contains(day)) {
+                setError(i18n("Each schedule must use unique weekdays."));
+                return false;
             }
-            entries.append(QJsonObject{{u"days"_s, days},
-                                       {u"time"_s, entry.value(u"time"_s).toString()},
-                                       {u"limit"_s, entry.value(u"limit"_s).toInt()}});
+            entryDays.insert(day);
+            const auto key = day + u"|"_s + time;
+            if (enabled && scheduleKeys.contains(key)) {
+                setError(i18n("The same weekday and time cannot be scheduled more than once."));
+                return false;
+            }
+            scheduleKeys.insert(key);
         }
-        const QJsonObject object{{u"enabled"_s, enabled}, {u"schedules"_s, entries}};
-        file.write(QJsonDocument(object).toJson(QJsonDocument::Indented));
-        if (!file.commit()) {
-            setError(i18n("Could not save the charge schedule configuration."));
-            return false;
-        }
+        normalized.append(entry);
     }
-    m_scheduleEnabled = enabled;
-    m_schedules = normalized;
-    Q_EMIT scheduleChanged();
-    return true;
-}
 
-bool FrameworkKcm::applyScheduleUnits(const bool enabled, const QVariantList &schedules) {
-    const auto configDir = QStandardPaths::writableLocation(QStandardPaths::ConfigLocation) + u"/systemd/user"_s;
-    if (!QDir().mkpath(configDir)) {
-        setError(i18n("Could not create the user systemd configuration directory."));
-        return false;
-    }
-    const auto runSystemctl = [this](const QStringList &arguments, const bool required) {
-        QProcess process;
-        process.start(u"systemctl"_s, QStringList{u"--user"_s} + arguments);
-        if (!process.waitForStarted(5000) || !process.waitForFinished(15000)) {
-            process.kill();
-            process.waitForFinished();
-            if (required) {
-                setError(i18n("The user systemd manager did not respond."));
-                return false;
-            }
-            return true;
+    const auto saved = [this, enabled, normalized] {
+        if (m_legacySchedule) {
+            removeLegacySchedule();
+            m_legacySchedule = false;
         }
-        if (process.exitStatus() != QProcess::NormalExit || process.exitCode() != 0) {
-            if (required) {
-                const auto detail = QString::fromLocal8Bit(process.readAllStandardError()).trimmed();
-                setError(detail.isEmpty() ? i18n("Could not update the user systemd schedule.") : detail);
-                return false;
-            }
-        }
-        return true;
+        m_scheduleEnabled = enabled;
+        m_schedules = normalized;
+        Q_EMIT scheduleChanged();
+        Q_EMIT scheduleSaved();
     };
-    QString tool;
-    if (enabled) {
-        for (const auto &name: {u"framework_tool"_s, u"framework-tool"_s, u"framework-system"_s}) {
-            tool = QStandardPaths::findExecutable(name);
-            if (!tool.isEmpty()) {
-                break;
-            }
-        }
-        if (tool.isEmpty()) {
-            setError(i18n("The Framework System command-line tools were not found. Install framework-system to use "
-                          "charge schedules."));
-            return false;
-        }
-    }
-    if (QFile::exists(configDir + u"/framework-charge-limit.timer"_s)) {
-        runSystemctl({u"disable"_s, u"--now"_s, u"framework-charge-limit.timer"_s}, false);
-    }
-    for (int index = 0; index < 100; ++index) {
-        const auto timerPath = configDir + u"/framework-charge-limit-%1.timer"_s.arg(index);
-        if (QFile::exists(timerPath)) {
-            runSystemctl({u"disable"_s, u"--now"_s, u"framework-charge-limit-%1.timer"_s.arg(index)}, false);
-        }
-    }
-    if (!enabled) {
-        for (int index = 0; index < 100; ++index) {
-            QFile::remove(configDir + u"/framework-charge-limit-%1.service"_s.arg(index));
-            QFile::remove(configDir + u"/framework-charge-limit-%1.timer"_s.arg(index));
-        }
-        QFile::remove(configDir + u"/framework-charge-limit.service"_s);
-        QFile::remove(configDir + u"/framework-charge-limit.timer"_s);
-        return runSystemctl({u"daemon-reload"_s}, true);
+    if (m_fixtureMode) {
+        saved();
+        return true;
     }
 
-    auto escapedTool = tool;
-    escapedTool.replace(u" "_s, u"\\x20"_s);
-    for (qsizetype index = 0; index < schedules.size(); ++index) {
-        const auto entry = schedules.at(index).toMap();
-        const auto servicePath = configDir + u"/framework-charge-limit-%1.service"_s.arg(index);
-        const auto timerPath = configDir + u"/framework-charge-limit-%1.timer"_s.arg(index);
-        QSaveFile service(servicePath);
-        QSaveFile timer(timerPath);
-        if (!service.open(QIODevice::WriteOnly) || !timer.open(QIODevice::WriteOnly)) {
-            setError(i18n("Could not write the user systemd schedule."));
-            return false;
-        }
-        const auto serviceText =
-            u"[Unit]\nDescription=Apply Framework battery charge limit\n\n[Service]\nType=oneshot\nExecStart=%1 --charge-limit %2\n"_s
-                .arg(escapedTool, QString::number(entry.value(u"limit"_s).toInt()));
-        auto timerText = u"[Unit]\nDescription=Framework battery charge limit schedule\n\n[Timer]\n"_s;
-        for (const auto &day: entry.value(u"days"_s).toStringList()) {
-            timerText += u"OnCalendar=%1 *-*-* %2:00\n"_s.arg(day, entry.value(u"time"_s).toString());
-        }
-        timerText += u"Persistent=true\n\n[Install]\nWantedBy=timers.target\n"_s;
-        service.write(serviceText.toUtf8());
-        timer.write(timerText.toUtf8());
-        if (!service.commit() || !timer.commit()) {
-            setError(i18n("Could not write the user systemd schedule."));
-            return false;
-        }
+    // As aa{sv}; a plain QVariantList would go out as av
+    QDBusArgument entries;
+    entries.beginArray(QMetaType::fromType<QVariantMap>());
+    for (const auto &entry: std::as_const(normalized)) {
+        entries << entry.toMap();
     }
-    for (int index = schedules.size(); index < 100; ++index) {
-        QFile::remove(configDir + u"/framework-charge-limit-%1.service"_s.arg(index));
-        QFile::remove(configDir + u"/framework-charge-limit-%1.timer"_s.arg(index));
-    }
-    QFile::remove(configDir + u"/framework-charge-limit.service"_s);
-    QFile::remove(configDir + u"/framework-charge-limit.timer"_s);
-    if (!runSystemctl({u"daemon-reload"_s}, true)) {
-        return false;
-    }
-    for (qsizetype index = 0; index < schedules.size(); ++index) {
-        if (!runSystemctl({u"enable"_s, u"--now"_s, u"framework-charge-limit-%1.timer"_s.arg(index)}, true)) {
-            return false;
-        }
-    }
+    entries.endArray();
+
+    setScheduleBusy(true);
+    call(
+        u"SetChargeSchedule"_s, {enabled, QVariant::fromValue(entries)},
+        [this, saved](const QDBusMessage &) {
+            setScheduleBusy(false);
+            saved();
+            // Saving applied the change in effect now
+            loadSettings();
+        },
+        [this](const QDBusError &error) {
+            setScheduleBusy(false);
+            setWriteError(error);
+        },
+        s_writeTimeout);
     return true;
 }
 
@@ -916,6 +913,13 @@ void FrameworkKcm::setError(const QString &message) {
 void FrameworkKcm::setBusy(bool busy) {
     if (m_busy != busy) {
         m_busy = busy;
+        Q_EMIT busyChanged();
+    }
+}
+
+void FrameworkKcm::setScheduleBusy(bool busy) {
+    if (m_scheduleBusy != busy) {
+        m_scheduleBusy = busy;
         Q_EMIT busyChanged();
     }
 }

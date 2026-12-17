@@ -26,7 +26,7 @@ Anyone can call the read methods. Every write first checks with polkit
 
 | Action | Covers | Active local session | Inactive or remote |
 |---|---|---|---|
-| `io.github.frameworkkcm.battery` | charge limit, override, charge rate | allowed | admin password |
+| `io.github.frameworkkcm.battery` | charge limit, override, charge rate, charge schedule | allowed | admin password |
 | `io.github.frameworkkcm.fan` | fan duty, RPM, automatic | admin password, remembered for about 5 minutes | admin password |
 | `io.github.frameworkkcm.input` | fingerprint LED, touchpad haptics and click force, keyboard backlight timeout | allowed | admin password |
 
@@ -47,10 +47,38 @@ hibernation, and applying them after a suspend is harmless.
 While an override from the current boot is active, the saved charge limit
 isn't applied, so the EC stays at 100%.
 
-The keyboard backlight timeout is saved there too.
+The keyboard backlight timeout and the charge schedule are saved there too.
 
 Fan mode is only kept in memory. When the daemon exits, it hands the fans
 back to automatic control.
+
+## Charge schedule
+
+The schedule is a list of entries. Each one names weekdays, a local time
+(`HH:MM`), and a charge limit, a charge rate limit or both. At that time the
+daemon saves the entry's values as if they had been set on the Battery tab
+and applies them. They last until the next entry, or until the user changes
+them by hand.
+
+A task in the daemon sleeps until the next entry is due, but never for more
+than 10 minutes: its timer stops during suspend and doesn't follow changes to
+the clock or time zone. The daemon also saves the time up to which entries
+have been applied. When it starts and after a resume, it applies the latest
+values of entries that came due since then (looking back at most 8 days), much
+like a systemd timer with `Persistent=true`. Saving a schedule applies the
+entry in effect at that moment.
+
+A scheduled charge limit during an override becomes the limit to go back to
+at the next boot.
+
+The schedule only runs while the daemon does. D-Bus activation starts it
+whenever the settings are opened, but to run the schedule after a reboot the
+unit has to be enabled. The Schedule tab warns when it isn't.
+
+Earlier versions ran schedules as user systemd timers calling
+`framework_tool`, which can't reach the EC without root. The KCM shows such a
+schedule as not running, and saving it moves it to the daemon and removes the
+timers.
 
 ## Charge limit override
 
@@ -111,6 +139,7 @@ the user's language.
 | `GetSystemInfo()` | `a{sv}`: product, BIOS and EC versions, `pdVersions` (`aa{sv}`), privacy switches, `daemonVersion` |
 | `GetPower()` | `a{sv}`: AC and battery state (not used by the KCM; handy with `busctl`) |
 | `GetChargeSettings()` | `a{sv}`: `maxLimit`, `overrideActive`, `rateLimit`, `rateLimitSoc` |
+| `GetChargeSchedule()` | `a{sv}`: `enabled`, `entries` (`aa{sv}` with `days` (`as`, `Mon`–`Sun`), `time` (`s`, `HH:MM`), `limit` (`i`) and `rate` (`d`), -1 where the entry leaves the value alone) |
 | `GetThermal()` | `(aa{sv} sensors, aa{sv} fans, a{sv} throttle)` |
 | `GetFanControl()` | `a{sv}`: `mode` (`auto`, `duty`, `rpm`) and `value` |
 | `GetInput()` | `a{sv}`: fingerprint LED level, last haptic intensity and click force, `kbdBacklightSupported`, `kbdBacklightTimeout` (seconds, 0 = off) |
@@ -126,6 +155,7 @@ Property `Version` (`s`) is the daemon version.
 | `OverrideChargeLimit()` | battery |
 | `CancelChargeLimitOverride()` | battery |
 | `SetChargeRateLimit(d rate, d soc)` | battery; `rate` 0.1–1.0 (1.0 removes the limit), `soc` < 0 means any battery level |
+| `SetChargeSchedule(b enabled, aa{sv} entries)` | battery; entries as `GetChargeSchedule` returns them, at most 32. Applies the entry in effect now |
 | `SetFanDuty(i fan, i percent)` | fan; `fan` < 0 means all fans |
 | `SetFanRpm(i fan, i rpm)` | fan |
 | `SetAutoFan(i fan)` | fan |

@@ -252,6 +252,5 @@ sudo apt remove framework-settings framework-gui framework-kcm framework-setting
 
 Removing `frameworkd` also deletes the settings it re-applies at boot
 (`/var/lib/frameworkd`) on Arch and Fedora. Debian-based systems keep them
-until you purge the package (`sudo apt purge frameworkd`). Charge schedules
-live in your home directory, so turn them off on the **Schedule** tab before
-uninstalling, or they keep running.
+until you purge the package (`sudo apt purge frameworkd`). The charge
+schedule is saved there too.
