@@ -118,6 +118,15 @@ Kirigami.FormLayout {
     }
 
     QQC2.Label {
+        objectName: "touchpadFirmware"
+        Kirigami.FormData.label: i18n("Haptic touchpad:")
+        // Empty without a haptic touchpad
+        readonly property bool present: !!info.touchpadFirmware
+        visible: present
+        text: info.touchpadFirmware ?? ""
+    }
+
+    QQC2.Label {
         Kirigami.FormData.label: i18n("Service:")
         visible: !!info.daemonVersion
         text: i18n("frameworkd %1", info.daemonVersion)

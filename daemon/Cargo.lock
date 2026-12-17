@@ -544,6 +544,7 @@ dependencies = [
  "evdev",
  "framework_lib",
  "futures-lite",
+ "hidapi",
  "libc",
  "log",
  "serde",
