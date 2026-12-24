@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: framework-kcm\n"
 "Report-Msgid-Bugs-To: github-viral8565@pxdmail.com\n"
-"POT-Creation-Date: 2026-11-06 23:43+0000\n"
+"POT-Creation-Date: 2026-12-17 20:24+0100\n"
 "PO-Revision-Date: 2026-10-31 19:45+0000\n"
 "Last-Translator: Machine translation (Claude), needs review\n"
 "Language-Team: Dutch\n"
@@ -76,196 +76,167 @@ msgstr "Annuleren"
 msgid "Discard and close"
 msgstr "Verwerpen en afsluiten"
 
-#: kcm/frameworkkcm.cpp:249 kcm/frameworkkcm.cpp:331
+#: kcm/frameworkkcm.cpp:298 kcm/frameworkkcm.cpp:380
 #, kde-format
 msgid "Framework Laptop 12"
 msgstr "Framework Laptop 12"
 
-#: kcm/frameworkkcm.cpp:250 kcm/frameworkkcm.cpp:333
+#: kcm/frameworkkcm.cpp:299 kcm/frameworkkcm.cpp:382
 #, kde-format
 msgid "Framework Laptop 12 (2nd Gen)"
 msgstr "Framework Laptop 12 (2e generatie)"
 
-#: kcm/frameworkkcm.cpp:251 kcm/frameworkkcm.cpp:335
+#: kcm/frameworkkcm.cpp:300 kcm/frameworkkcm.cpp:384
 #, kde-format
 msgid "Framework Laptop 13"
 msgstr "Framework Laptop 13"
 
-#: kcm/frameworkkcm.cpp:252 kcm/frameworkkcm.cpp:337
+#: kcm/frameworkkcm.cpp:301 kcm/frameworkkcm.cpp:386
 #, kde-format
 msgid "Framework Laptop 13 Pro"
 msgstr "Framework Laptop 13 Pro"
 
-#: kcm/frameworkkcm.cpp:258
+#: kcm/frameworkkcm.cpp:307
 #, kde-format
 msgctxt "temperature sensor"
 msgid "CPU"
 msgstr "CPU"
 
-#: kcm/frameworkkcm.cpp:260
+#: kcm/frameworkkcm.cpp:309
 #, kde-format
 msgctxt "temperature sensor on the mainboard next to the CPU"
 msgid "Near CPU"
 msgstr "Bij CPU"
 
-#: kcm/frameworkkcm.cpp:262
+#: kcm/frameworkkcm.cpp:311
 #, kde-format
 msgctxt "temperature sensor"
 msgid "Memory"
 msgstr "Geheugen"
 
-#: kcm/frameworkkcm.cpp:264
+#: kcm/frameworkkcm.cpp:313
 #, kde-format
 msgctxt "temperature sensor"
 msgid "Mainboard"
 msgstr "Moederbord"
 
-#: kcm/frameworkkcm.cpp:266
+#: kcm/frameworkkcm.cpp:315
 #, kde-format
 msgctxt "temperature sensor"
 msgid "Battery"
 msgstr "Accu"
 
-#: kcm/frameworkkcm.cpp:268
+#: kcm/frameworkkcm.cpp:317
 #, kde-format
 msgctxt "temperature sensor"
 msgid "Charger"
 msgstr "Lader"
 
-#: kcm/frameworkkcm.cpp:270
+#: kcm/frameworkkcm.cpp:319
 #, kde-format
 msgctxt "temperature sensor on the case surface"
 msgid "Chassis"
 msgstr "Behuizing"
 
-#: kcm/frameworkkcm.cpp:272
+#: kcm/frameworkkcm.cpp:321
 #, kde-format
 msgctxt "temperature sensor"
 msgid "SSD"
 msgstr "SSD"
 
-#: kcm/frameworkkcm.cpp:274
+#: kcm/frameworkkcm.cpp:323
 #, kde-format
 msgctxt "temperature sensor"
 msgid "GPU"
 msgstr "GPU"
 
-#: kcm/frameworkkcm.cpp:276
+#: kcm/frameworkkcm.cpp:325
 #, kde-format
 msgctxt "temperature sensor"
 msgid "Wi-Fi"
 msgstr "Wifi"
 
-#: kcm/frameworkkcm.cpp:282
+#: kcm/frameworkkcm.cpp:331
 #, kde-format
 msgctxt "temperature sensor state"
 msgid "Off"
 msgstr "Uit"
 
-#: kcm/frameworkkcm.cpp:284
+#: kcm/frameworkkcm.cpp:333
 #, kde-format
 msgctxt "temperature sensor state"
 msgid "Not calibrated"
 msgstr "Niet gekalibreerd"
 
-#: kcm/frameworkkcm.cpp:285
+#: kcm/frameworkkcm.cpp:334
 #, kde-format
 msgctxt "temperature sensor state"
 msgid "Error"
 msgstr "Fout"
 
-#: kcm/frameworkkcm.cpp:290
+#: kcm/frameworkkcm.cpp:339
 #, kde-format
 msgctxt "fan cooling the processor"
 msgid "CPU fan"
 msgstr "CPU-ventilator"
 
-#: kcm/frameworkkcm.cpp:292
+#: kcm/frameworkkcm.cpp:341
 #, kde-format
 msgid "Left fan"
 msgstr "Linkerventilator"
 
-#: kcm/frameworkkcm.cpp:294
+#: kcm/frameworkkcm.cpp:343
 #, kde-format
 msgid "Right fan"
 msgstr "Rechterventilator"
 
-#: kcm/frameworkkcm.cpp:296
+#: kcm/frameworkkcm.cpp:345
 #, kde-format
 msgid "Front fan"
 msgstr "Voorste ventilator"
 
-#: kcm/frameworkkcm.cpp:298
+#: kcm/frameworkkcm.cpp:347
 #, kde-format
 msgid "Third fan"
 msgstr "Derde ventilator"
 
-#: kcm/frameworkkcm.cpp:633
+#: kcm/frameworkkcm.cpp:702
 #, kde-format
 msgid "You are not authorized to change this setting."
 msgstr "U bent niet gemachtigd om deze instelling te wijzigen."
 
-#: kcm/frameworkkcm.cpp:635
+#: kcm/frameworkkcm.cpp:704
 #, kde-format
 msgid "The Framework hardware service is not running."
 msgstr "De Framework-hardwaredienst draait niet."
 
-#: kcm/frameworkkcm.cpp:739
+#: kcm/frameworkkcm.cpp:834
 #, kde-format
 msgid "Add at least one schedule."
 msgstr "Voeg ten minste één schema toe."
 
-#: kcm/frameworkkcm.cpp:747
+#: kcm/frameworkkcm.cpp:842
 #, kde-format
 msgid "Each schedule needs at least one day and a valid time in HH:MM format."
 msgstr ""
 "Elk schema heeft ten minste één dag en een geldige tijd in de notatie HH:MM "
 "nodig."
 
-#: kcm/frameworkkcm.cpp:754
+#: kcm/frameworkkcm.cpp:846
+#, kde-format
+msgid "Each schedule needs a charge limit, a charge speed, or both."
+msgstr "Elk schema heeft een laadlimiet, een laadsnelheid of beide nodig."
+
+#: kcm/frameworkkcm.cpp:852
 #, kde-format
 msgid "Each schedule must use unique weekdays."
 msgstr "Elk schema moet unieke weekdagen gebruiken."
 
-#: kcm/frameworkkcm.cpp:760
+#: kcm/frameworkkcm.cpp:858
 #, kde-format
 msgid "The same weekday and time cannot be scheduled more than once."
 msgstr ""
 "Dezelfde weekdag en tijd kunnen niet meer dan één keer worden ingepland."
-
-#: kcm/frameworkkcm.cpp:778 kcm/frameworkkcm.cpp:795
-#, kde-format
-msgid "Could not save the charge schedule configuration."
-msgstr "Kan de configuratie van het laadschema niet opslaan."
-
-#: kcm/frameworkkcm.cpp:808
-#, kde-format
-msgid "Could not create the user systemd configuration directory."
-msgstr "Kan de systemd-configuratiemap van de gebruiker niet aanmaken."
-
-#: kcm/frameworkkcm.cpp:818
-#, kde-format
-msgid "The user systemd manager did not respond."
-msgstr "De systemd-gebruikersbeheerder reageerde niet."
-
-#: kcm/frameworkkcm.cpp:826
-#, kde-format
-msgid "Could not update the user systemd schedule."
-msgstr "Kan het systemd-schema van de gebruiker niet bijwerken."
-
-#: kcm/frameworkkcm.cpp:841
-#, kde-format
-msgid ""
-"The Framework System command-line tools were not found. Install framework-"
-"system to use charge schedules."
-msgstr ""
-"De opdrachtregelprogramma's van Framework System zijn niet gevonden. "
-"Installeer framework-system om laadschema's te gebruiken."
-
-#: kcm/frameworkkcm.cpp:874 kcm/frameworkkcm.cpp:888
-#, kde-format
-msgid "Could not write the user systemd schedule."
-msgstr "Kan het systemd-schema van de gebruiker niet schrijven."
 
 #: kcm/ui/BatteryPage.qml:11
 #, kde-format
@@ -274,7 +245,7 @@ msgstr "Accu:"
 
 #: kcm/ui/BatteryPage.qml:45 kcm/ui/BatteryPage.qml:110
 #: kcm/ui/BatteryPage.qml:188 kcm/ui/InputPage.qml:69 kcm/ui/InputPage.qml:70
-#: kcm/ui/InputPage.qml:71 kcm/ui/InputPage.qml:72 kcm/ui/SchedulePage.qml:236
+#: kcm/ui/InputPage.qml:71 kcm/ui/InputPage.qml:72 kcm/ui/SchedulePage.qml:288
 #: kcm/ui/ThermalPage.qml:112
 #, kde-format
 msgctxt "percent"
@@ -286,18 +257,18 @@ msgstr "%1%"
 msgid "Battery unavailable"
 msgstr "Accu niet beschikbaar"
 
-#: kcm/ui/BatteryPage.qml:69 kcm/ui/OverviewPage.qml:134
+#: kcm/ui/BatteryPage.qml:69 kcm/ui/OverviewPage.qml:146
 #, kde-format
 msgctxt "battery state"
 msgid "Charging"
 msgstr "Laadt op"
 
-#: kcm/ui/BatteryPage.qml:70 kcm/ui/OverviewPage.qml:135
+#: kcm/ui/BatteryPage.qml:70 kcm/ui/OverviewPage.qml:147
 #, kde-format
 msgid "Discharging"
 msgstr "Ontlaadt"
 
-#: kcm/ui/BatteryPage.qml:71 kcm/ui/OverviewPage.qml:136
+#: kcm/ui/BatteryPage.qml:71 kcm/ui/OverviewPage.qml:148
 #, kde-format
 msgid "Not charging"
 msgstr "Laadt niet op"
@@ -307,22 +278,22 @@ msgstr "Laadt niet op"
 msgid "Power status unavailable"
 msgstr "Voedingsstatus niet beschikbaar"
 
-#: kcm/ui/BatteryPage.qml:79 kcm/ui/OverviewPage.qml:145
+#: kcm/ui/BatteryPage.qml:79 kcm/ui/OverviewPage.qml:157
 #, kde-format
 msgid "AC power connected"
 msgstr "Netvoeding aangesloten"
 
-#: kcm/ui/BatteryPage.qml:79 kcm/ui/OverviewPage.qml:145
+#: kcm/ui/BatteryPage.qml:79 kcm/ui/OverviewPage.qml:157
 #, kde-format
 msgid "Running on battery"
 msgstr "Werkt op accu"
 
-#: kcm/ui/BatteryPage.qml:86 kcm/ui/OverviewPage.qml:159
+#: kcm/ui/BatteryPage.qml:86 kcm/ui/OverviewPage.qml:171
 #, kde-format
 msgid "Charge limit: %1%"
 msgstr "Laadlimiet: %1%"
 
-#: kcm/ui/BatteryPage.qml:86 kcm/ui/OverviewPage.qml:160
+#: kcm/ui/BatteryPage.qml:86 kcm/ui/OverviewPage.qml:172
 #, kde-format
 msgid "Charge limit unavailable"
 msgstr "Laadlimiet niet beschikbaar"
@@ -425,8 +396,8 @@ msgstr "Led van vingerafdruklezer:"
 msgid "Custom"
 msgstr "Aangepast"
 
-#: kcm/ui/InputPage.qml:19 kcm/ui/OverviewPage.qml:229
-#: kcm/ui/OverviewPage.qml:238 kcm/ui/OverviewPage.qml:247
+#: kcm/ui/InputPage.qml:19 kcm/ui/OverviewPage.qml:241
+#: kcm/ui/OverviewPage.qml:250 kcm/ui/OverviewPage.qml:259
 #: kcm/ui/SystemPage.qml:13 kcm/ui/SystemPage.qml:84 kcm/ui/SystemPage.qml:89
 #: kcm/ui/SystemPage.qml:112 kcm/ui/SystemPage.qml:117
 #: kcm/ui/SystemPage.qml:159
@@ -484,7 +455,8 @@ msgstr[1] "%1 seconden"
 #: kcm/ui/InputPage.qml:55
 #, kde-format
 msgid "Set the brightness as usual from the desktop or with Fn+Space."
-msgstr "Stel de helderheid zoals gewoonlijk in via het bureaublad of met Fn+spatie."
+msgstr ""
+"Stel de helderheid zoals gewoonlijk in via het bureaublad of met Fn+spatie."
 
 #: kcm/ui/InputPage.qml:60
 #, kde-format
@@ -540,27 +512,50 @@ msgstr ""
 "teruggeven, dus hier staat wat hier het laatst is ingesteld. De dienst past "
 "ze opnieuw toe wanneer hij start."
 
-#: kcm/ui/OverviewPage.qml:65
+#: kcm/ui/OverviewPage.qml:67
 #, kde-format
 msgid "at %1"
 msgstr "om %1"
 
-#: kcm/ui/OverviewPage.qml:71
+#: kcm/ui/OverviewPage.qml:73
 #, kde-format
 msgid "tomorrow at %1"
 msgstr "morgen om %1"
 
-#: kcm/ui/OverviewPage.qml:73
+#: kcm/ui/OverviewPage.qml:75
 #, kde-format
 msgid "%1 at %2"
 msgstr "%1 om %2"
 
-#: kcm/ui/OverviewPage.qml:76
+#: kcm/ui/OverviewPage.qml:79
 #, kde-format
 msgid "Next scheduled change: %1% %2"
 msgstr "Volgende geplande wijziging: %1% %2"
 
-#: kcm/ui/OverviewPage.qml:84
+#: kcm/ui/OverviewPage.qml:81
+#, kde-format
+msgid "full charging speed"
+msgstr "volle laadsnelheid"
+
+#: kcm/ui/OverviewPage.qml:82
+#, kde-format
+msgctxt "charging speed as a multiple of full speed"
+msgid "%1× charging speed"
+msgstr "%1× laadsnelheid"
+
+#: kcm/ui/OverviewPage.qml:85
+#, kde-format
+msgctxt "%1 is a charging speed, %2 when"
+msgid "Next scheduled change: %1 %2"
+msgstr "Volgende geplande wijziging: %1 %2"
+
+#: kcm/ui/OverviewPage.qml:87
+#, kde-format
+msgctxt "%1 is a charge limit, %2 a charging speed, %3 when"
+msgid "Next scheduled change: %1%, %2 %3"
+msgstr "Volgende geplande wijziging: %1%, %2 %3"
+
+#: kcm/ui/OverviewPage.qml:96
 #, kde-format
 msgid ""
 "Fixture mode is active. Readings are simulated, changes stay in memory, and "
@@ -569,31 +564,31 @@ msgstr ""
 "De testmodus is actief. Metingen zijn gesimuleerd, wijzigingen blijven in "
 "het geheugen en er wordt geen hardwaredienst benaderd."
 
-#: kcm/ui/OverviewPage.qml:90
+#: kcm/ui/OverviewPage.qml:102
 #, kde-format
 msgid "Test hardware profile"
 msgstr "Testhardwareprofiel"
 
-#: kcm/ui/OverviewPage.qml:96
+#: kcm/ui/OverviewPage.qml:108
 #, kde-format
 msgid "Choose a profile to preview model-specific controls."
 msgstr "Kies een profiel om modelspecifieke bedieningselementen te bekijken."
 
-#: kcm/ui/OverviewPage.qml:111 kcm/ui/OverviewPage.qml:112
-#: kcm/ui/OverviewPage.qml:113 kcm/ui/OverviewPage.qml:114
-#: kcm/ui/OverviewPage.qml:115
+#: kcm/ui/OverviewPage.qml:123 kcm/ui/OverviewPage.qml:124
+#: kcm/ui/OverviewPage.qml:125 kcm/ui/OverviewPage.qml:126
+#: kcm/ui/OverviewPage.qml:127
 #, kde-format
 msgid "Yes"
 msgstr "Ja"
 
-#: kcm/ui/OverviewPage.qml:111 kcm/ui/OverviewPage.qml:112
-#: kcm/ui/OverviewPage.qml:113 kcm/ui/OverviewPage.qml:114
-#: kcm/ui/OverviewPage.qml:115
+#: kcm/ui/OverviewPage.qml:123 kcm/ui/OverviewPage.qml:124
+#: kcm/ui/OverviewPage.qml:125 kcm/ui/OverviewPage.qml:126
+#: kcm/ui/OverviewPage.qml:127
 #, kde-format
 msgid "No"
 msgstr "Nee"
 
-#: kcm/ui/OverviewPage.qml:110
+#: kcm/ui/OverviewPage.qml:122
 #, kde-format
 msgid ""
 "Keyboard backlight: %1 · Fingerprint LED: %2 · Input deck: %3 · Touchscreen: "
@@ -602,107 +597,107 @@ msgstr ""
 "Toetsenbordverlichting: %1 · Vingerafdrukled: %2 · Input deck: %3 · "
 "Touchscreen: %4 · Tabletmodus: %5"
 
-#: kcm/ui/OverviewPage.qml:125 kcm/ui/Pages.qml:12
+#: kcm/ui/OverviewPage.qml:137 kcm/ui/Pages.qml:12
 #, kde-format
 msgid "Battery"
 msgstr "Accu"
 
-#: kcm/ui/OverviewPage.qml:133
+#: kcm/ui/OverviewPage.qml:145
 #, kde-format
 msgid "Battery status unavailable"
 msgstr "Accustatus niet beschikbaar"
 
-#: kcm/ui/OverviewPage.qml:144
+#: kcm/ui/OverviewPage.qml:156
 #, kde-format
 msgid "%1% · %2"
 msgstr "%1% · %2"
 
-#: kcm/ui/OverviewPage.qml:146
+#: kcm/ui/OverviewPage.qml:158
 #, kde-format
 msgid "Battery readings unavailable"
 msgstr "Accumetingen niet beschikbaar"
 
-#: kcm/ui/OverviewPage.qml:177
+#: kcm/ui/OverviewPage.qml:189
 #, kde-format
 msgid "Thermals and fans"
 msgstr "Temperatuur en ventilatoren"
 
-#: kcm/ui/OverviewPage.qml:185
+#: kcm/ui/OverviewPage.qml:197
 #, kde-format
 msgid "Sensor"
 msgstr "Sensor"
 
-#: kcm/ui/OverviewPage.qml:185
+#: kcm/ui/OverviewPage.qml:197
 #, kde-format
 msgid "%1: %2 °C"
 msgstr "%1: %2 °C"
 
-#: kcm/ui/OverviewPage.qml:187
+#: kcm/ui/OverviewPage.qml:199
 #, kde-format
 msgid "Temperature readings unavailable"
 msgstr "Temperatuurmetingen niet beschikbaar"
 
-#: kcm/ui/OverviewPage.qml:195 kcm/ui/OverviewPage.qml:196
+#: kcm/ui/OverviewPage.qml:207 kcm/ui/OverviewPage.qml:208
 #, kde-format
 msgid "Fan"
 msgstr "Ventilator"
 
-#: kcm/ui/OverviewPage.qml:195 kcm/ui/ThermalPage.qml:85
+#: kcm/ui/OverviewPage.qml:207 kcm/ui/ThermalPage.qml:85
 #, kde-format
 msgid "Stalled"
 msgstr "Vastgelopen"
 
-#: kcm/ui/OverviewPage.qml:195
+#: kcm/ui/OverviewPage.qml:207
 #, kde-format
 msgid "%1: %2"
 msgstr "%1: %2"
 
-#: kcm/ui/OverviewPage.qml:196
+#: kcm/ui/OverviewPage.qml:208
 #, kde-format
 msgid "%1: %2 RPM"
 msgstr "%1: %2 tpm"
 
-#: kcm/ui/OverviewPage.qml:197
+#: kcm/ui/OverviewPage.qml:209
 #, kde-format
 msgid "Fan readings unavailable"
 msgstr "Ventilatormetingen niet beschikbaar"
 
-#: kcm/ui/OverviewPage.qml:205 kcm/ui/ThermalPage.qml:59
+#: kcm/ui/OverviewPage.qml:217 kcm/ui/ThermalPage.qml:59
 #, kde-format
 msgid "Throttling: unknown"
 msgstr "Throttling: onbekend"
 
-#: kcm/ui/OverviewPage.qml:206 kcm/ui/ThermalPage.qml:62
+#: kcm/ui/OverviewPage.qml:218 kcm/ui/ThermalPage.qml:62
 #, kde-format
 msgid "Throttling: yes (PROCHOT)"
 msgstr "Throttling: ja (PROCHOT)"
 
-#: kcm/ui/OverviewPage.qml:207 kcm/ui/ThermalPage.qml:64
+#: kcm/ui/OverviewPage.qml:219 kcm/ui/ThermalPage.qml:64
 #, kde-format
 msgid "Throttling: yes (soft limit)"
 msgstr "Throttling: ja (zachte limiet)"
 
-#: kcm/ui/OverviewPage.qml:207 kcm/ui/ThermalPage.qml:64
+#: kcm/ui/OverviewPage.qml:219 kcm/ui/ThermalPage.qml:64
 #, kde-format
 msgid "Not throttling"
 msgstr "Geen throttling"
 
-#: kcm/ui/OverviewPage.qml:216
+#: kcm/ui/OverviewPage.qml:228
 #, kde-format
 msgid "Device and firmware"
 msgstr "Apparaat en firmware"
 
-#: kcm/ui/OverviewPage.qml:224
+#: kcm/ui/OverviewPage.qml:236
 #, kde-format
 msgid "Model"
 msgstr "Model"
 
-#: kcm/ui/OverviewPage.qml:233
+#: kcm/ui/OverviewPage.qml:245
 #, kde-format
 msgid "BIOS"
 msgstr "BIOS"
 
-#: kcm/ui/OverviewPage.qml:242
+#: kcm/ui/OverviewPage.qml:254
 #, kde-format
 msgid "EC"
 msgstr "EC"
@@ -767,84 +762,127 @@ msgstr "Zaterdag"
 msgid "Sunday"
 msgstr "Zondag"
 
-#: kcm/ui/SchedulePage.qml:126
+#: kcm/ui/SchedulePage.qml:78
+#, kde-format
+msgid "Full speed"
+msgstr "Volle snelheid"
+
+#: kcm/ui/SchedulePage.qml:79
+#, kde-format
+msgctxt "charge speed multiplier"
+msgid "%1×"
+msgstr "%1×"
+
+#: kcm/ui/SchedulePage.qml:152
 #, kde-format
 msgid "Charge schedule"
 msgstr "Laadschema"
 
-#: kcm/ui/SchedulePage.qml:131
+#: kcm/ui/SchedulePage.qml:157
 #, kde-format
 msgid ""
-"Create entries that automatically apply a charge limit on selected weekdays."
+"Create entries that change the charge limit, the charging speed or both at a "
+"time on selected weekdays. A change lasts until the next one, or until you "
+"change the setting on the Battery page."
 msgstr ""
-"Maak items die op gekozen weekdagen automatisch een laadlimiet toepassen."
+"Maak items die op gekozen weekdagen op een bepaald tijdstip de laadlimiet, "
+"de laadsnelheid of beide wijzigen. Een wijziging geldt tot de volgende, of "
+"tot u de instelling op de pagina Accu wijzigt."
 
-#: kcm/ui/SchedulePage.qml:140
+#: kcm/ui/SchedulePage.qml:166
 #, kde-format
 msgid "Schedule saved."
 msgstr "Schema opgeslagen."
 
-#: kcm/ui/SchedulePage.qml:147
+#: kcm/ui/SchedulePage.qml:173
 #, kde-format
 msgid ""
-"Fixture mode only previews schedule settings. No systemd timers are created."
+"Fixture mode only previews schedule settings. Nothing is sent to the "
+"Framework service."
 msgstr ""
-"De testmodus toont de schema-instellingen alleen als voorbeeld. Er worden "
-"geen systemd-timers aangemaakt."
+"De testmodus toont alleen een voorbeeld van de schema-instellingen. Er wordt "
+"niets naar de Framework-dienst gestuurd."
 
-#: kcm/ui/SchedulePage.qml:152
+#: kcm/ui/SchedulePage.qml:181
+#, kde-format
+msgid ""
+"This schedule was set up with an earlier version and isn't running. Save it "
+"to have the Framework service run it."
+msgstr ""
+"Dit schema is met een eerdere versie ingesteld en wordt niet uitgevoerd. Sla "
+"het op om het door de Framework-dienst te laten uitvoeren."
+
+#: kcm/ui/SchedulePage.qml:189
+#, kde-format
+msgid ""
+"The Framework service doesn't start at boot, so after a restart the schedule "
+"only runs once you open these settings. To start it at boot, run: systemctl "
+"enable frameworkd"
+msgstr ""
+"De Framework-dienst start niet bij het opstarten, dus na een herstart werkt "
+"het schema pas wanneer u deze instellingen opent. Voer het volgende uit om "
+"de dienst bij het opstarten te starten: systemctl enable frameworkd"
+
+#: kcm/ui/SchedulePage.qml:194
 #, kde-format
 msgid "Enable charge schedules"
 msgstr "Laadschema's inschakelen"
 
-#: kcm/ui/SchedulePage.qml:180
+#: kcm/ui/SchedulePage.qml:223
 #, kde-format
 msgid "Schedule %1"
 msgstr "Schema %1"
 
-#: kcm/ui/SchedulePage.qml:188
+#: kcm/ui/SchedulePage.qml:231
 #, kde-format
 msgid "Remove schedule"
 msgstr "Schema verwijderen"
 
-#: kcm/ui/SchedulePage.qml:194
+#: kcm/ui/SchedulePage.qml:237
 #, kde-format
 msgid "Days"
 msgstr "Dagen"
 
-#: kcm/ui/SchedulePage.qml:216
+#: kcm/ui/SchedulePage.qml:259
 #, kde-format
 msgid "Time"
 msgstr "Tijd"
 
-#: kcm/ui/SchedulePage.qml:228
+#: kcm/ui/SchedulePage.qml:277
 #, kde-format
 msgid "Charge limit"
 msgstr "Laadlimiet"
 
-#: kcm/ui/SchedulePage.qml:249
+#: kcm/ui/SchedulePage.qml:298
+#, kde-format
+msgid "Charging speed"
+msgstr "Laadsnelheid"
+
+#: kcm/ui/SchedulePage.qml:323
 #, kde-format
 msgid "Add schedule"
 msgstr "Schema toevoegen"
 
-#: kcm/ui/SchedulePage.qml:256
+#: kcm/ui/SchedulePage.qml:330
 #, kde-format
 msgid "Schedule changes need saving"
 msgstr "Schemawijzigingen moeten worden opgeslagen"
 
-#: kcm/ui/SchedulePage.qml:267
+#: kcm/ui/SchedulePage.qml:341
 #, kde-format
 msgid "Save schedule"
 msgstr "Schema opslaan"
 
-#: kcm/ui/SchedulePage.qml:275
+#: kcm/ui/SchedulePage.qml:349
 #, kde-format
 msgid ""
-"Schedules run through your user systemd manager and require the Framework "
-"System command-line tools."
+"The Framework service runs the schedule. Saving applies the change that's in "
+"effect now, and a change that was due while the laptop was off or asleep is "
+"applied once it's back."
 msgstr ""
-"Schema's worden uitgevoerd via uw systemd-gebruikersbeheerder en vereisen de "
-"opdrachtregelprogramma's van Framework System."
+"De Framework-dienst voert het schema uit. Bij het opslaan wordt de wijziging "
+"toegepast die nu geldt. Een wijziging die gepland was terwijl de laptop uit "
+"stond of in slaapstand was, wordt toegepast zodra hij weer actief is."
 
 #: kcm/ui/StatusMessages.qml:17
 #, kde-format
@@ -1134,6 +1172,57 @@ msgstr ""
 "een vaste ventilatorsnelheid kan het heet worden en gaan throttlen. De "
 "ventilatoren gaan terug naar automatisch wanneer de dienst stopt of de "
 "laptop opnieuw start."
+
+#, kde-format
+#~ msgid "Could not save the charge schedule configuration."
+#~ msgstr "Kan de configuratie van het laadschema niet opslaan."
+
+#, kde-format
+#~ msgid "Could not create the user systemd configuration directory."
+#~ msgstr "Kan de systemd-configuratiemap van de gebruiker niet aanmaken."
+
+#, kde-format
+#~ msgid "The user systemd manager did not respond."
+#~ msgstr "De systemd-gebruikersbeheerder reageerde niet."
+
+#, kde-format
+#~ msgid "Could not update the user systemd schedule."
+#~ msgstr "Kan het systemd-schema van de gebruiker niet bijwerken."
+
+#, kde-format
+#~ msgid ""
+#~ "The Framework System command-line tools were not found. Install framework-"
+#~ "system to use charge schedules."
+#~ msgstr ""
+#~ "De opdrachtregelprogramma's van Framework System zijn niet gevonden. "
+#~ "Installeer framework-system om laadschema's te gebruiken."
+
+#, kde-format
+#~ msgid "Could not write the user systemd schedule."
+#~ msgstr "Kan het systemd-schema van de gebruiker niet schrijven."
+
+#, kde-format
+#~ msgid ""
+#~ "Create entries that automatically apply a charge limit on selected "
+#~ "weekdays."
+#~ msgstr ""
+#~ "Maak items die op gekozen weekdagen automatisch een laadlimiet toepassen."
+
+#, kde-format
+#~ msgid ""
+#~ "Fixture mode only previews schedule settings. No systemd timers are "
+#~ "created."
+#~ msgstr ""
+#~ "De testmodus toont de schema-instellingen alleen als voorbeeld. Er worden "
+#~ "geen systemd-timers aangemaakt."
+
+#, kde-format
+#~ msgid ""
+#~ "Schedules run through your user systemd manager and require the Framework "
+#~ "System command-line tools."
+#~ msgstr ""
+#~ "Schema's worden uitgevoerd via uw systemd-gebruikersbeheerder en vereisen "
+#~ "de opdrachtregelprogramma's van Framework System."
 
 #, kde-format
 #~ msgid ""

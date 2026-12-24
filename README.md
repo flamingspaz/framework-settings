@@ -61,8 +61,8 @@ Then open **System Settings → System → Framework Laptop**, or launch
 
 The `frameworkd` service starts on its own when you open the settings
 page. Enabling it also starts it at boot, so settings the hardware forgets
-(touchpad feedback, click force, charge speed) are applied again after a
-restart.
+(charge limit, charge speed, touchpad feedback, click force) are applied again
+after a restart. The service also re-applies them when the laptop wakes up.
 
 To uninstall, see [Uninstalling](docs/INSTALL.md#uninstalling).
 
@@ -71,11 +71,11 @@ To uninstall, see [Uninstalling](docs/INSTALL.md#uninstalling).
 Changing hardware settings needs root, so a small system service does it on
 the settings page's behalf. Whether you're asked for a password:
 
-| Setting                      | Password?                              |
-| ---------------------------- | -------------------------------------- |
-| Battery charging             | No                                     |
-| Touchpad and fingerprint LED | No                                     |
-| Fan control                  | Yes, then remembered for a few minutes |
+| Setting                                                  | Password?                              |
+| -------------------------------------------------------- | -------------------------------------- |
+| Battery charging and charge schedule                     | No                                     |
+| Touchpad, fingerprint LED and keyboard backlight timeout | No                                     |
+| Fan control                                              | Yes, then remembered for a few minutes |
 
 Fan control asks because a fixed fan speed can let the laptop run hot. The
 embedded controller still shuts the laptop down before it overheats, and the

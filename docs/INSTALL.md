@@ -227,8 +227,8 @@ Then open **System Settings → System → Framework Laptop**, or launch
 
 The `frameworkd` service starts on its own when you open the settings
 page. Enabling it also starts it at boot, so settings the hardware forgets
-(touchpad feedback, click force, charge speed) are applied again after a
-restart.
+(charge limit, charge speed, touchpad feedback, click force) are applied again
+after a restart. The service also re-applies them when the laptop wakes up.
 
 ## Uninstalling
 
