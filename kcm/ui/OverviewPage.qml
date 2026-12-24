@@ -29,7 +29,8 @@ ColumnLayout {
         const now = new Date(root.clock);
         const weekdayNumber = {Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6, Sun: 0};
         let nextTime = null;
-        let nextLimit = 0;
+        let nextLimit = -1;
+        let nextRate = -1;
         for (let i = 0; i < backend.schedules.length; ++i) {
             const entry = backend.schedules[i];
             const match = /^(?:([01]\d|2[0-3])):([0-5]\d)$/.exec(entry.time);
@@ -50,7 +51,8 @@ ColumnLayout {
                 }
                 if (nextTime === null || candidate < nextTime) {
                     nextTime = candidate;
-                    nextLimit = entry.limit;
+                    nextLimit = entry.limit === undefined ? -1 : entry.limit;
+                    nextRate = entry.rate === undefined ? -1 : entry.rate;
                 }
             }
         }
@@ -73,7 +75,17 @@ ColumnLayout {
                 relativeTime = i18n("%1 at %2", nextTime.toLocaleString(Qt.locale(), "dddd"), time);
             }
         }
-        return i18n("Next scheduled change: %1% %2", nextLimit, relativeTime);
+        if (nextRate <= 0) {
+            return i18n("Next scheduled change: %1% %2", nextLimit, relativeTime);
+        }
+        const speed = nextRate >= 1 ? i18n("full charging speed")
+            : i18nc("charging speed as a multiple of full speed", "%1× charging speed",
+                Number(nextRate).toLocaleString(Qt.locale(), "f", 1));
+        if (nextLimit < 0) {
+            return i18nc("%1 is a charging speed, %2 when", "Next scheduled change: %1 %2", speed, relativeTime);
+        }
+        return i18nc("%1 is a charge limit, %2 a charging speed, %3 when", "Next scheduled change: %1%, %2 %3",
+            nextLimit, speed, relativeTime);
     }
 
     Kirigami.InlineMessage {

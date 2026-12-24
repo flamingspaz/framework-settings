@@ -33,7 +33,8 @@ ColumnLayout {
             result.push({
                 days: dayNames.filter(day => selectedDays.indexOf(day) >= 0),
                 time: entry.time,
-                limit: entry.limit
+                limit: entry.limit,
+                rate: entry.rate
             });
         }
         return result;
@@ -53,14 +54,29 @@ ColumnLayout {
         const savedSchedules = backend ? backend.schedules : [];
         for (let i = 0; i < savedSchedules.length; ++i) {
             const entry = savedSchedules[i];
-            schedules.append({days: entry.days.join(","), time: entry.time, limit: entry.limit});
+            schedules.append({
+                days: entry.days.join(","),
+                time: entry.time,
+                limit: entry.limit,
+                rate: entry.rate === undefined ? -1 : entry.rate
+            });
         }
         if (schedules.count === 0) {
-            schedules.append({days: "Mon,Tue,Wed,Thu,Fri", time: "08:00", limit: 80});
+            schedules.append(newEntry());
         }
         scheduleEnabled = backend ? backend.scheduleEnabled : false;
         savedSnapshot = currentSnapshot();
         ++editRevision;
+    }
+
+    // -1 leaves the value alone; speed is a multiple of full speed
+    function newEntry() {
+        return {days: "Mon,Tue,Wed,Thu,Fri", time: "08:00", limit: 80, rate: -1};
+    }
+
+    function speedText(tenths) {
+        return tenths >= 10 ? i18n("Full speed")
+            : i18nc("charge speed multiplier", "%1×", Number(tenths / 10).toLocaleString(Qt.locale(), "f", 1));
     }
 
     function discardChanges() {
@@ -80,13 +96,11 @@ ColumnLayout {
         schedules.setProperty(index, "days", days.join(","));
     }
 
+    // The backend reports success with scheduleSaved(); on failure the edits stay
     function saveSchedules() {
         changesSaved = false;
-        if (backend && backend.configureSchedule(scheduleEnabled, entries())) {
-            // The backend normalizes saved values; reload them as the new local baseline
-            loadSchedules();
-            changesSaved = true;
-            savedTimer.restart();
+        if (backend) {
+            backend.configureSchedule(scheduleEnabled, entries());
         }
     }
 
@@ -111,6 +125,18 @@ ColumnLayout {
         function onScheduleResetRequested() {
             root.discardChanges();
         }
+        function onScheduleSaved() {
+            // The backend normalizes saved values; reload them as the new local baseline
+            root.loadSchedules();
+            root.changesSaved = true;
+            savedTimer.restart();
+        }
+        // Read from the service after the page was built; keep edits in progress
+        function onScheduleChanged() {
+            if (!root.hasUnsavedChanges) {
+                root.loadSchedules();
+            }
+        }
     }
 
     Timer {
@@ -128,7 +154,7 @@ ColumnLayout {
 
     QQC2.Label {
         Layout.fillWidth: true
-        text: i18n("Create entries that automatically apply a charge limit on selected weekdays.")
+        text: i18n("Create entries that change the charge limit, the charging speed or both at a time on selected weekdays. A change lasts until the next one, or until you change the setting on the Battery page.")
         color: Kirigami.Theme.disabledTextColor
         wrapMode: Text.WordWrap
     }
@@ -144,7 +170,23 @@ ColumnLayout {
         Layout.fillWidth: true
         visible: root.backend && root.backend.fixtureMode
         type: Kirigami.MessageType.Information
-        text: i18n("Fixture mode only previews schedule settings. No systemd timers are created.")
+        text: i18n("Fixture mode only previews schedule settings. Nothing is sent to the Framework service.")
+    }
+
+    Kirigami.InlineMessage {
+        objectName: "legacyScheduleMessage"
+        Layout.fillWidth: true
+        visible: root.backend !== null && root.backend.legacySchedule === true
+        type: Kirigami.MessageType.Warning
+        text: i18n("This schedule was set up with an earlier version and isn't running. Save it to have the Framework service run it.")
+    }
+
+    Kirigami.InlineMessage {
+        objectName: "serviceNotAtBootMessage"
+        Layout.fillWidth: true
+        visible: root.scheduleEnabled && root.backend !== null && root.backend.serviceStartsAtBoot === false
+        type: Kirigami.MessageType.Warning
+        text: i18n("The Framework service doesn't start at boot, so after a restart the schedule only runs once you open these settings. To start it at boot, run: systemctl enable frameworkd")
     }
 
     QQC2.CheckBox {
@@ -166,6 +208,7 @@ ColumnLayout {
             required property string days
             required property string time
             required property int limit
+            required property real rate
             Layout.fillWidth: true
 
             ColumnLayout {
@@ -224,17 +267,48 @@ ColumnLayout {
                         // Per keystroke, so unsaved-change tracking sees the edit before focus leaves
                         onTextEdited: schedules.setProperty(scheduleCard.index, "time", text)
                     }
-                    QQC2.Label {
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    QQC2.CheckBox {
+                        id: limitCheck
+                        objectName: "scheduleLimitCheck%1".arg(scheduleCard.index)
                         text: i18n("Charge limit")
+                        enabled: root.scheduleEnabled
+                        checked: scheduleCard.limit >= 0
+                        onToggled: schedules.setProperty(scheduleCard.index, "limit", checked ? 80 : -1)
                     }
                     QQC2.SpinBox {
-                        enabled: root.scheduleEnabled
+                        enabled: root.scheduleEnabled && limitCheck.checked
                         from: 25
                         to: 100
                         stepSize: 5
-                        value: scheduleCard.limit
+                        value: Math.max(25, scheduleCard.limit)
                         textFromValue: value => i18nc("percent", "%1%", value)
                         onValueModified: schedules.setProperty(scheduleCard.index, "limit", value)
+                    }
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    QQC2.CheckBox {
+                        id: rateCheck
+                        objectName: "scheduleRateCheck%1".arg(scheduleCard.index)
+                        text: i18n("Charging speed")
+                        enabled: root.scheduleEnabled
+                        checked: scheduleCard.rate > 0
+                        onToggled: schedules.setProperty(scheduleCard.index, "rate", checked ? 0.5 : -1)
+                    }
+                    QQC2.SpinBox {
+                        objectName: "scheduleRateSpinBox%1".arg(scheduleCard.index)
+                        enabled: root.scheduleEnabled && rateCheck.checked
+                        // Tenths of full speed, as on the Battery page
+                        from: 1
+                        to: 10
+                        value: scheduleCard.rate > 0 ? Math.round(scheduleCard.rate * 10) : 5
+                        textFromValue: value => root.speedText(value)
+                        onValueModified: schedules.setProperty(scheduleCard.index, "rate", value / 10)
                     }
                 }
             }
@@ -247,7 +321,7 @@ ColumnLayout {
             objectName: "addScheduleButton"
             icon.name: "list-add"
             text: i18n("Add schedule")
-            onClicked: schedules.append({days: "Mon,Tue,Wed,Thu,Fri", time: "08:00", limit: 80})
+            onClicked: schedules.append(root.newEntry())
         }
         QQC2.Label {
             Layout.fillWidth: true
@@ -272,7 +346,7 @@ ColumnLayout {
     QQC2.Label {
         Layout.fillWidth: true
         visible: root.backend && !root.backend.fixtureMode
-        text: i18n("Schedules run through your user systemd manager and require the Framework System command-line tools.")
+        text: i18n("The Framework service runs the schedule. Saving applies the change that's in effect now, and a change that was due while the laptop was off or asleep is applied once it's back.")
         color: Kirigami.Theme.disabledTextColor
         wrapMode: Text.WordWrap
     }

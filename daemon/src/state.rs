@@ -2,11 +2,13 @@
 //! Settings the hardware can't report back (write-only HID reports, charge
 //! current limit) or forgets on reboot (charge limit). We remember what was
 //! last set so the UI can show it and so we can re-apply it when the daemon
-//! starts.
+//! starts. The charge schedule lives here too.
 
 use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
+
+use crate::schedule::Schedule;
 
 #[derive(Debug, Default, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -25,6 +27,9 @@ pub struct State {
     pub charge_limit_override: Option<ChargeLimitOverride>,
     /// Seconds without input before the keyboard backlight turns off (0 = never)
     pub kbd_backlight_timeout: Option<u32>,
+    /// Weekly changes to the charge limit and charge rate limit
+    #[serde(default)]
+    pub charge_schedule: Schedule,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

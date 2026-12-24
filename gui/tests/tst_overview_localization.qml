@@ -70,6 +70,16 @@ Item {
             assertFormattedText("overviewNextScheduleSummary", "Next scheduled change: 75% tomorrow at " + localTime(9, 30));
         }
 
+        function test_chargeSpeedChanges() {
+            mockBackend.schedules = [{days: ["Tue"], time: "09:30", limit: -1, rate: 0.3}];
+            const speed = Number(0.3).toLocaleString(Qt.locale(), "f", 1);
+            assertFormattedText("overviewNextScheduleSummary",
+                "Next scheduled change: " + speed + "× charging speed tomorrow at " + localTime(9, 30));
+            mockBackend.schedules = [{days: ["Tue"], time: "09:30", limit: 80, rate: 1}];
+            assertFormattedText("overviewNextScheduleSummary",
+                "Next scheduled change: 80%, full charging speed tomorrow at " + localTime(9, 30));
+        }
+
         function test_laterWeekdayNameUsesLocale() {
             // The clock is Monday 2024-01-01; Thursday is three days ahead.
             mockBackend.schedules = [{days: ["Thu"], time: "09:30", limit: 75}];

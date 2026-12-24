@@ -15,15 +15,20 @@ Item {
         property bool scheduleEnabled: true
         property bool fixtureMode: true
         property bool saveSucceeds: true
-        property var schedules: [{days: ["Mon", "Tue", "Wed", "Thu", "Fri"], time: "08:00", limit: 80}]
+        property var schedules: [{days: ["Mon", "Tue", "Wed", "Thu", "Fri"], time: "08:00", limit: 80, rate: -1}]
         property var lastEntries: []
         property bool lastEnabled: false
         property bool scheduleDirty: false
+        property bool legacySchedule: false
+        property bool serviceStartsAtBoot: true
 
         // Emitted by FrameworkKcm::save() and load()
         signal scheduleSaveRequested()
         signal scheduleResetRequested()
+        signal scheduleSaved()
+        signal scheduleChanged()
 
+        // Like FrameworkKcm in fixture mode: success is reported by scheduleSaved()
         function configureSchedule(enabled, entries) {
             lastEnabled = enabled;
             lastEntries = entries;
@@ -32,6 +37,7 @@ Item {
             }
             scheduleEnabled = enabled;
             schedules = entries;
+            scheduleSaved();
             return true;
         }
     }
@@ -62,9 +68,11 @@ Item {
 
         function init() {
             mockBackend.scheduleEnabled = true;
-            mockBackend.schedules = [{days: ["Mon", "Tue", "Wed", "Thu", "Fri"], time: "08:00", limit: 80}];
+            mockBackend.schedules = [{days: ["Mon", "Tue", "Wed", "Thu", "Fri"], time: "08:00", limit: 80, rate: -1}];
             mockBackend.saveSucceeds = true;
             mockBackend.lastEntries = [];
+            mockBackend.legacySchedule = false;
+            mockBackend.serviceStartsAtBoot = true;
             closeGuard.busy = false;
             closeGuard.dirty = false;
             closeGuard.allowClose = false;
@@ -164,7 +172,7 @@ Item {
             compare(schedulePage.hasUnsavedChanges, false);
             compare(schedulePage.currentSnapshot(), JSON.stringify({
                 enabled: true,
-                schedules: [{days: ["Mon", "Tue", "Wed", "Thu", "Fri"], time: "08:00", limit: 80}]
+                schedules: [{days: ["Mon", "Tue", "Wed", "Thu", "Fri"], time: "08:00", limit: 80, rate: -1}]
             }));
         }
 
@@ -196,6 +204,56 @@ Item {
             compare(schedulePage.hasUnsavedChanges, false);
             compare(mockBackend.scheduleDirty, false);
             compare(schedulePage.entries()[0].days.indexOf("Sat"), -1);
+        }
+
+        function test_chargeSpeedIsSavedWithTheEntry() {
+            const rateCheck = findChild(schedulePage, "scheduleRateCheck0");
+            verify(rateCheck !== null);
+            compare(rateCheck.checked, false);
+            rateCheck.toggle();
+            rateCheck.toggled();
+            compare(schedulePage.entries()[0].rate, 0.5);
+            compare(schedulePage.hasUnsavedChanges, true);
+
+            // Speed only
+            const limitCheck = findChild(schedulePage, "scheduleLimitCheck0");
+            limitCheck.toggle();
+            limitCheck.toggled();
+            compare(schedulePage.entries()[0].limit, -1);
+
+            schedulePage.saveSchedules();
+            compare(mockBackend.lastEntries[0].rate, 0.5);
+            compare(mockBackend.lastEntries[0].limit, -1);
+            compare(schedulePage.hasUnsavedChanges, false);
+            compare(findChild(schedulePage, "scheduleRateSpinBox0").displayText, "0.5×");
+        }
+
+        function test_scheduleReadLaterReplacesAnUneditedPage() {
+            mockBackend.schedules = [{days: ["Sun"], time: "21:00", limit: -1, rate: 0.3}];
+            mockBackend.scheduleChanged();
+            compare(schedulePage.entries()[0].rate, 0.3);
+            compare(schedulePage.hasUnsavedChanges, false);
+        }
+
+        function test_scheduleReadLaterKeepsEdits() {
+            schedulePage.toggleDay(0, "Sat", true);
+            mockBackend.schedules = [{days: ["Sun"], time: "21:00", limit: -1, rate: 0.3}];
+            mockBackend.scheduleChanged();
+            verify(schedulePage.entries()[0].days.indexOf("Sat") >= 0);
+        }
+
+        function test_warnings() {
+            const legacy = findChild(schedulePage, "legacyScheduleMessage");
+            const boot = findChild(schedulePage, "serviceNotAtBootMessage");
+            compare(legacy.visible, false);
+            compare(boot.visible, false);
+            mockBackend.legacySchedule = true;
+            mockBackend.serviceStartsAtBoot = false;
+            tryCompare(legacy, "visible", true);
+            tryCompare(boot, "visible", true);
+            // Only relevant while the schedule is on
+            schedulePage.scheduleEnabled = false;
+            tryCompare(boot, "visible", false);
         }
 
         function test_busyBlocksCleanCloseEvenWhenDiscardWasAllowed() {
