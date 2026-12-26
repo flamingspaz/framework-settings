@@ -14,6 +14,8 @@ futures-lite = { version = "2", default-features = false }
 zbus_polkit = { version = "5", default-features = false, features = ["tokio"] }
 # For ValueEnum::from_str on framework_lib's argument enums; same version it uses
 clap = "4"
+# Reading the touchpad firmware version, which framework_lib only prints; same version it uses
+hidapi = "2"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "signal", "sync", "time", "net"] }
 # Watching input devices for the keyboard backlight timeout
 evdev = "0.13"

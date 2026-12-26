@@ -396,6 +396,7 @@ void FrameworkKcm::updateFixtureProfile() {
                     {u"ecRwVersion"_s, u"Fixture RW 1.0"_s},
                     {u"ecCurrentImage"_s, u"rw"_s},
                     {u"pdVersions"_s, QVariantList{}},
+                    {u"touchpadFirmware"_s, model13Pro ? u"v0101"_s : QString()},
                     {u"micEnabled"_s, true},
                     {u"cameraEnabled"_s, true},
                     {u"privacyKnown"_s, true},

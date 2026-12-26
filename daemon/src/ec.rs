@@ -337,6 +337,44 @@ pub fn set_click_force(force: &str) -> Result<(), String> {
     touchpad::set_click_force(force).map_err(|e| e.to_string())
 }
 
+/// Product ID of the Laptop 13 Pro's haptic touchpad
+const HAPTIC_TOUCHPAD_PID: u16 = 0x1343;
+/// Vendor-defined HID interface that answers the firmware register reads
+const TOUCHPAD_VENDOR_USAGE_PAGE: u16 = 0xFF00;
+const TOUCHPAD_REGISTER_REPORT_ID: u8 = 0x43;
+
+/// Firmware version of the haptic touchpad, formatted like
+/// `framework_tool --versions` ("v" and four hex digits). `None` if there is
+/// no haptic touchpad or it doesn't answer.
+///
+/// framework_lib only prints this, so this repeats its register reads.
+pub fn haptic_touchpad_firmware() -> Option<String> {
+    let api = hidapi::HidApi::new()
+        .inspect_err(|e| log::debug!("Can't list HID devices: {e}"))
+        .ok()?;
+    let info = api.device_list().find(|d| {
+        d.vendor_id() == touchpad::PIX_VID
+            && d.product_id() == HAPTIC_TOUCHPAD_PID
+            && d.usage_page() == TOUCHPAD_VENDOR_USAGE_PAGE
+    })?;
+    let device = info
+        .open_device(&api)
+        .inspect_err(|e| log::warn!("Can't open the haptic touchpad: {e}"))
+        .ok()?;
+    // Selects a register, then reads it back; low byte first
+    let read = |addr: u8| -> hidapi::HidResult<u8> {
+        device.send_feature_report(&[TOUCHPAD_REGISTER_REPORT_ID, addr, 0x10, 0])?;
+        let mut buf = [TOUCHPAD_REGISTER_REPORT_ID, 0, 0, 0];
+        device.get_feature_report(&mut buf)?;
+        Ok(buf[3])
+    };
+    let version = read(0xb2)
+        .and_then(|low| Ok(u16::from_le_bytes([low, read(0xb3)?])))
+        .inspect_err(|e| log::warn!("Can't read the haptic touchpad's firmware version: {e}"))
+        .ok()?;
+    Some(format!("v{version:04X}"))
+}
+
 // ----- USB-C ports --------------------------------------------------------
 
 pub fn ports(ec: &CrosEc) -> Vec<Dict> {
